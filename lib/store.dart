@@ -13,7 +13,7 @@ class HomestayStore extends ChangeNotifier {
   bool loaded = false;
 
   Map<String, dynamic> settings = {
-    'homestayName': '[Homestay Name]',
+    'homestayName': 'Homion',
     'phone': '[Phone / WhatsApp]',
     'email': '[Email]',
     'address': '[Full address], Darjeeling / Kalimpong, West Bengal',

@@ -10,6 +10,11 @@ import 'store.dart';
 import 'docs.dart';
 import 'admin.dart';
 
+// App / company name, chosen by Saha 2026-12-24: Homion.
+// Version: keep in sync with pubspec.yaml (version: 0.2.0+1).
+const _appName = 'Homion';
+const _appVersion = '0.2.0';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = HomestayStore();
@@ -156,7 +161,7 @@ class HomestayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Darjeeling & Kalimpong Homestay',
+      title: 'Homion — Darjeeling & Kalimpong Homestays',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -708,11 +713,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final name = widget.store.settings['homestayName'] as String? ?? '';
+    // The old placeholder '[Homestay Name]' (from pre-Homion installs)
+    // must never be shown — fall back to Homion for it too.
+    final displayName =
+        (name.isEmpty || name == '[Homestay Name]') ? _appName : name;
     final guest = widget.store.guestSession;
     return Scaffold(
       backgroundColor: _sage,
       appBar: AppBar(
-        title: Text(name.isEmpty ? 'Darjeeling & Kalimpong Homestay' : name),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(displayName),
+            const Text('Darjeeling & Kalimpong Homestays',
+                style: TextStyle(fontSize: 11, color: Colors.white70)),
+          ],
+        ),
         actions: [
           if (guest == null)
             TextButton.icon(
@@ -772,6 +788,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        _appName,
+                        style: _displayStyle(size: 44).copyWith(shadows: const [
+                          Shadow(
+                              color: Colors.black45,
+                              blurRadius: 8,
+                              offset: Offset(0, 2))
+                        ]),
+                      ),
+                      const SizedBox(height: 6),
                       const Text(
                         'DARJEELING · KALIMPONG · WEST BENGAL HILLS',
                         style: TextStyle(
@@ -1112,8 +1138,11 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Darjeeling & Kalimpong Homestays',
+                Text(_appName,
                     style: _headingStyle(size: 20, color: Colors.white)),
+                const SizedBox(height: 2),
+                const Text('Darjeeling & Kalimpong Homestays',
+                    style: TextStyle(color: _gold, fontSize: 13)),
                 const SizedBox(height: 4),
                 const Text(
                   'A small home in the hills — not a hotel.',
@@ -1149,8 +1178,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
+                // Version, unmissable: Homion · v0.2.0 (from pubspec.yaml).
+                Text(
+                  '$_appName · v$_appVersion',
+                  style: const TextStyle(
+                      color: _gold,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
                 const Text(
-                  'v0.2.0 · Made with care in the North Bengal hills',
+                  'Made with care in the North Bengal hills',
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
@@ -2003,7 +2041,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           sectionTitle('About this app'),
           const Text(
-            'Darjeeling & Kalimpong Homestay, version 0.2.0. '
+            'Homion — Darjeeling & Kalimpong Homestays, version 0.2.0. '
             'Local-only storage: enquiries, bookings, staff, guests and '
             'documents are saved on this device only. No backend, no '
             'real payments, no real auth server — guest and staff '

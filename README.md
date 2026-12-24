@@ -1,4 +1,7 @@
-# Darjeeling & Kalimpong Homestay — Flutter App
+# Homion — Darjeeling & Kalimpong Homestays (Flutter App)
+
+**App / company name: Homion** — chosen by Saha 2026-12-24. Version 0.2.0+1.
+Live at https://ultronnisith.github.io/homion-app/ (repo UltronNisith/homion-app).
 
 A real Flutter app (one codebase for **Web, Android and iOS**) for a small
 leased homestay in Darjeeling (pilot first) and Kalimpong, West Bengal, India:
