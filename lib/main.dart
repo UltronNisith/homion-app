@@ -348,6 +348,91 @@ int _i(TextEditingController c, [int fallback = 0]) =>
 
 // ---------- Home (guest) ----------
 
+// Real photos, re-sourced by image search (Dec 2026) from the portal's
+// subjects and preflighted 200 with a cross-origin referer. Each is a
+// NetworkImage with the dawn gradient + mountain drawing as the
+// loading/error fallback, so the page never shows a broken image.
+const _heroImage =
+    'https://www.tripsafar.co.in/images/route-02-darjeeling.jpg';
+// Darjeeling tea gardens with Kanchenjunga behind (tripsafar.co.in).
+const _darjeelingImage =
+    'https://server.elegantjourneys.com/repositery/city/darjeeling/beautiful-tea-garden-1796797152.jpg';
+// Darjeeling tea garden, Kanchenjunga on the horizon
+// (elegantjourneys.com).
+const _kalimpongImage =
+    'https://static.india.com/wp-content/uploads/2022/05/Kalimpong.jpg';
+// Green Kalimpong hillside settlement (india.com).
+const _toyTrainImage =
+    'https://anvishaholidays.com/wp-content/uploads/2025/10/Batasia-loop-Darjeeling-1024x682.jpg';
+// Blue Darjeeling Himalayan Railway Toy Train at Batasia Loop
+// (anvishaholidays.com).
+const _homeFoodImage =
+    'https://www.holidify.com/images/cmsuploads/compressed/457903337_20231016184207.jpg';
+// Cosy wooden homestay room, meal set by the window (holidify.com).
+const _ridgesImage =
+    'https://static2.tripoto.com/media/filter/nl/img/744091/SpotDocument/1533620424_img_20180805_081710_02.jpeg.webp';
+// Layered green ridges and river valley in mist (tripoto.com).
+
+const _pine = Color(0xFF173F2C);
+const _sage = Color(0xFFEEF2EC);
+const _amber = Color(0xFFD9902F);
+const _gold = Color(0xFFF3D9A4);
+
+Widget _photo(String url, {double? height}) {
+  return Image.network(
+    url,
+    height: height,
+    width: double.infinity,
+    fit: BoxFit.cover,
+    loadingBuilder: (context, child, progress) {
+      if (progress == null) return child;
+      return Container(
+        height: height,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [duskTeal, teal, warmAmber],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: const Center(
+            child: CircularProgressIndicator(color: Colors.white)),
+      );
+    },
+    errorBuilder: (context, error, stackTrace) => Container(
+      height: height,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [duskTeal, teal, warmAmber],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: CustomPaint(painter: MountainWallpaperPainter()),
+    ),
+  );
+}
+
+Widget _homeSection(String title, String intro) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w900,
+                  color: _pine,
+                  height: 1.15)),
+          if (intro.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(intro,
+                style: const TextStyle(fontSize: 15, color: Colors.black87)),
+          ],
+        ],
+      ),
+    );
+
 class HomeScreen extends StatefulWidget {
   final HomestayStore store;
   const HomeScreen({super.key, required this.store});
@@ -359,243 +444,368 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _guests = TextEditingController(text: '4');
-  final _dates = TextEditingController();
+  final _guests = TextEditingController(text: '2');
+  final _checkIn = TextEditingController();
+  final _checkOut = TextEditingController();
+  final _rooms = TextEditingController(text: '1');
+  final _notes = TextEditingController();
   String _property = 'Darjeeling';
+  String _meals = 'Breakfast + dinner';
   final _homesKey = GlobalKey();
+  final _registerKey = GlobalKey();
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
     _guests.dispose();
-    _dates.dispose();
+    _checkIn.dispose();
+    _checkOut.dispose();
+    _rooms.dispose();
+    _notes.dispose();
     super.dispose();
+  }
+
+  void _scrollTo(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 500));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final name = widget.store.settings['homestayName'] as String? ?? '';
     return Scaffold(
+      backgroundColor: _sage,
       appBar: AppBar(title: Text(name)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.zero,
         children: [
-          // Hero — portal style: short headline, one paragraph, two CTAs.
-          // Keeps the dawn mountain wallpaper; the words are the portal's.
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              height: 360,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [duskTeal, teal, warmAmber, sunsetGold],
-                  stops: [0.0, 0.45, 0.82, 1.0],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CustomPaint(painter: MountainWallpaperPainter()),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.5)),
-                          ),
-                          child: const Text(
-                            'DARJEELING · KALIMPONG · WEST BENGAL HILLS',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                            'Wake up above the clouds, in a home — not a hotel.',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.w900,
-                                height: 1.1,
-                                shadows: [
-                                  Shadow(
-                                      color: Colors.black38,
-                                      blurRadius: 6,
-                                      offset: Offset(0, 2))
-                                ])),
-                        const SizedBox(height: 8),
-                        const Text('A small home in the hills',
-                            style: TextStyle(
-                                color: sunsetBlush,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Two small homestays being prepared in the North '
-                          'Bengal hills — coming soon, not yet bookable. '
-                          'Just 2–3 rooms each, home-cooked food, and '
-                          'never more than 4–6 guests at a time.',
-                          style: TextStyle(color: Colors.white, fontSize: 14),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: _showEnquiryDialog,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: warmAmber,
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: const Icon(Icons.mail_outline, size: 18),
-                              label: const Text('Register interest'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                final ctx = _homesKey.currentContext;
-                                if (ctx != null) {
-                                  Scrollable.ensureVisible(ctx,
-                                      duration:
-                                          const Duration(milliseconds: 400));
-                                }
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white),
-                              ),
-                              icon: const Icon(Icons.landscape, size: 18),
-                              label: const Text('See the two homes'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'COMING SOON — not yet bookable',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
+          // Hero — the portal's, with a real background photo.
+          SizedBox(
+            height: 560,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _photo(_heroImage),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xCC0B3B2E),
+                        Color(0x660B3B2E),
+                        Color(0x330B3B2E),
                       ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'DARJEELING · KALIMPONG · WEST BENGAL HILLS',
+                        style: TextStyle(
+                            color: _gold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.4),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Wake up above the clouds, in a home — not a hotel.',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            height: 1.1,
+                            shadows: [
+                              Shadow(
+                                  color: Colors.black45,
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2))
+                            ]),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('A small home in the hills',
+                          style: TextStyle(
+                              color: _gold,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Two small homestays being prepared in the North '
+                        'Bengal hills — coming soon, not yet bookable. '
+                        'Just 2–3 rooms at each place, home-cooked food, '
+                        'and never more than 4–6 guests at a time, so the '
+                        'hills stay quiet, and so does your stay.',
+                        style: TextStyle(
+                            color: Colors.white, fontSize: 15, height: 1.45),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () => _scrollTo(_registerKey),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _amber,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 14),
+                            ),
+                            icon:
+                                const Icon(Icons.mail_outline, size: 18),
+                            label: const Text('Register interest →'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _scrollTo(_homesKey),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side:
+                                  const BorderSide(color: Colors.white),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 14),
+                            ),
+                            icon:
+                                const Icon(Icons.landscape, size: 18),
+                            label: const Text('See the two homes'),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'COMING SOON — not yet bookable',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          // Four facts, portal style — one line each.
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.4,
-            children: const [
-              _FactCard(icon: Icons.bed, label: '2–3 rooms per home'),
-              _FactCard(icon: Icons.groups, label: '4–6 guests max'),
-              _FactCard(icon: Icons.terrain, label: '2 hill towns'),
-              _FactCard(
-                  icon: Icons.receipt_long, label: 'Transparent bill first'),
-            ],
+          // Quick facts — the portal's four, one line each.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+            child: GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.2,
+              children: const [
+                _FactCard(
+                    value: '2–3',
+                    label: 'rooms per home — small by design'),
+                _FactCard(
+                    value: '4–6',
+                    label: 'guests maximum at a time'),
+                _FactCard(
+                    value: '2',
+                    label: 'hill towns — Darjeeling & Kalimpong'),
+                _FactCard(
+                    value: '100%',
+                    label: 'transparent bill before you pay'),
+              ],
+            ),
           ),
           // Two homes, two moods of the hills.
           Column(
             key: _homesKey,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              sectionTitle('Two homes, two moods of the hills'),
-              const Text(
-                'One pilot first — prove the standard, then open the second.',
-                style: TextStyle(color: Colors.black54),
-              ),
-              const SizedBox(height: 8),
-              _placeCard(
-                'Darjeeling — pilot first',
-                'Tea gardens, the Toy Train, and Kanchenjunga on a clear '
-                    'morning. For first-time hill travellers and families.',
-                const [
-                  'Sunrise & tea-garden walks',
-                  'Home breakfast & dinner',
-                  'Quiet hours',
+              _homeSection('Two homes, two moods of the hills',
+                  'Start with one pilot home, prove the standard, then open '
+                  'the second. Both follow the same house standard — and '
+                  'the same promise: small, calm, and honest.'),
+              const SizedBox(height: 12),
+              _homeCard(
+                image: _darjeelingImage,
+                title: 'Darjeeling',
+                badge: 'Planned pilot — coming soon',
+                mood: 'Tea gardens, the heritage Toy Train, and '
+                    'Kanchenjunga on a clear morning. For first-time hill '
+                    'travellers and families.',
+                bullets: const [
+                  'Sunrise & tea-garden walks — arranged with local guides',
+                  'Home breakfast & dinner — veg and non-veg, told in advance',
+                  'Quiet hours — so early risers and children sleep well',
                 ],
-                'Planned pilot — coming soon',
-                [teal, deepGreen],
-                Icons.terrain,
               ),
-              const SizedBox(height: 10),
-              _placeCard(
-                'Kalimpong — second',
-                'Slower, greener, less rushed. Monasteries, orchids, '
-                    'river valleys and ridge walks.',
-                const [
-                  'Longer stays welcome',
-                  'Work-from-hills friendly',
-                  'Day trips around the weather',
+              const SizedBox(height: 14),
+              _homeCard(
+                image: _kalimpongImage,
+                title: 'Kalimpong',
+                badge: 'Planned second — coming soon',
+                mood: 'Slower, greener, less rushed. Monasteries, orchid '
+                    'nurseries, river valleys and ridge walks. For couples '
+                    'and slow travellers.',
+                bullets: const [
+                  'Longer stays welcome — work-from-hills friendly',
+                  'Local food, local people — resident host planned',
+                  'Day trips — planned around weather, not a fixed package',
                 ],
-                'Planned second — coming soon',
-                [warmAmber, terracotta],
-                Icons.park,
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          // One short strip: when we open. Details live in Stays.
+          // A day in the hills.
+          _homeSection('A day in the hills',
+              'No packed itinerary. One good plan a day, hot food at home, '
+              'and time left over for the view.'),
+          const SizedBox(height: 12),
+          _dayCard(
+            image: _toyTrainImage,
+            title: 'The Toy Train & old town',
+            body: 'Ride the Darjeeling Himalayan Railway, walk the Mall, '
+                'and come home to tea as the mist rolls in.',
+          ),
+          const SizedBox(height: 12),
+          _dayCard(
+            image: _homeFoodImage,
+            title: 'Home food, hill style',
+            body: 'Simple, fresh, home-cooked meals. Tell us allergies '
+                'and spice level when you book — we cook for you, not for '
+                'a buffet.',
+          ),
+          const SizedBox(height: 12),
+          _dayCard(
+            image: _ridgesImage,
+            title: 'Ridges, monasteries, silence',
+            body: 'Kalimpong\u2019s monasteries and viewpoints, village '
+                'paths, and evenings with nothing scheduled at all.',
+          ),
+          // The house standard.
+          _homeSection('The house standard — every stay, every time',
+              'International-standard habits, homestay warmth. This is the '
+              'checklist your host works to before you arrive.'),
+          const SizedBox(height: 12),
+          _standardCard(
+            icon: Icons.cleaning_services,
+            title: 'Clean & ready',
+            bullets: const [
+              'Fresh linen & towels, checked room',
+              'Bathroom cleaned, hot water tested',
+              'Safe drinking water in the room',
+            ],
+          ),
+          const SizedBox(height: 12),
+          _standardCard(
+            icon: Icons.receipt_long,
+            title: 'Clear & honest',
+            bullets: const [
+              'Full price breakup before advance',
+              'Written confirmation receipt',
+              'Cancellation terms shared before you pay',
+            ],
+          ),
+          const SizedBox(height: 12),
+          _standardCard(
+            icon: Icons.favorite,
+            title: 'Cared for',
+            bullets: const [
+              'Resident host planned, reachable on phone',
+              'Pickup & local travel help',
+              'Feedback asked — and actually read',
+            ],
+          ),
+          // Register your interest.
+          Column(
+            key: _registerKey,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _homeSection('Register your interest',
+                  'The homes are being prepared and are not yet bookable — '
+                  'no advance is being taken. Fill this in to preview the '
+                  'enquiry guests will send once bookings open.'),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  elevation: 3,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tell us about your trip — name, phone, which '
+                          'home, guests (max 6), dates, rooms (1–3) and '
+                          'meals.',
+                          style: TextStyle(fontSize: 15),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _showEnquiryDialog,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _amber,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.mail_outline, size: 18),
+                          label: const Text('Register interest'),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Rates are quoted per enquiry with a full '
+                          'breakup — room, meals, extra bed, taxes if any '
+                          '— so there are no surprises.',
+                          style: TextStyle(
+                              color: Colors.black54, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          // Footer — the portal's.
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: sunsetBlush.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: sunsetGold.withValues(alpha: 0.5)),
-            ),
-            child: const Row(
+            color: _pine,
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.schedule, color: terracotta),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'When we open: enquiry → written confirmation → '
-                    'advance → receipt. Details in Stays.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                Text('Darjeeling & Kalimpong Homestays',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold)),
+                SizedBox(height: 6),
+                Text(
+                  '2–3 rooms · max 4–6 guests · coming soon — not yet '
+                  'bookable',
+                  style: TextStyle(color: _gold, fontSize: 13),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Booking confirmed only with written confirmation receipt.',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          const Center(
-            child: Text(
-              'Made with care in the hills · Darjeeling & Kalimpong, '
-              'West Bengal',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-          ),
-          const SizedBox(height: 24),
         ],
       ),
     );
@@ -611,8 +821,8 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Bookings are not open yet. Leave your details and we '
-                'will contact you first when the pilot home opens.',
+                'The homes are being prepared and are not yet bookable — '
+                'no advance is being taken.',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -635,7 +845,7 @@ class _HomeScreenState extends State<HomeScreen> {
               DropdownButtonFormField<String>(
                 value: _property,
                 decoration: const InputDecoration(
-                  labelText: 'Interested in',
+                  labelText: 'Which home?',
                   border: OutlineInputBorder(),
                 ),
                 items: const [
@@ -643,18 +853,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: 'Darjeeling', child: Text('Darjeeling')),
                   DropdownMenuItem(
                       value: 'Kalimpong', child: Text('Kalimpong')),
-                  DropdownMenuItem(value: 'Either', child: Text('Either')),
+                  DropdownMenuItem(
+                      value: 'Both — help me choose',
+                      child: Text('Both — help me choose')),
                 ],
                 onChanged: (v) =>
                     setState(() => _property = v ?? 'Darjeeling'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _dates,
-                decoration: const InputDecoration(
-                  labelText: 'Preferred dates (e.g. 12–15 Apr 2027)',
-                  border: OutlineInputBorder(),
-                ),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -662,6 +866,71 @@ class _HomeScreenState extends State<HomeScreen> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Guests (max 6)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _checkIn,
+                      decoration: const InputDecoration(
+                        labelText: 'Check-in',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _checkOut,
+                      decoration: const InputDecoration(
+                        labelText: 'Check-out',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _rooms,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Rooms needed (1–3)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _meals,
+                decoration: const InputDecoration(
+                  labelText: 'Meals',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'Breakfast + dinner',
+                      child: Text('Breakfast + dinner')),
+                  DropdownMenuItem(
+                      value: 'Breakfast only',
+                      child: Text('Breakfast only')),
+                  DropdownMenuItem(
+                      value: 'All meals', child: Text('All meals')),
+                  DropdownMenuItem(
+                      value: 'Room only', child: Text('Room only')),
+                ],
+                onChanged: (v) =>
+                    setState(() => _meals = v ?? 'Breakfast + dinner'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _notes,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText:
+                      'Anything we should know? (children, elders, allergies, pickup…)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -682,17 +951,29 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () async {
               final guests = _i(_guests, 0);
+              final rooms = _i(_rooms, 0);
               if (_name.text.trim().isEmpty || guests < 1 || guests > 6) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                     content: Text(
                         'Please add your name and 1–6 guests (max 6).')));
                 return;
               }
+              if (rooms < 1 || rooms > 3) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Rooms needed: 1–3.')));
+                return;
+              }
               await widget.store.addEnquiry({
                 'name': _name.text.trim(),
                 'phone': _phone.text.trim(),
                 'property': _property,
-                'dates': _dates.text.trim(),
+                'dates':
+                    '${_checkIn.text.trim()} – ${_checkOut.text.trim()}',
+                'checkIn': _checkIn.text.trim(),
+                'checkOut': _checkOut.text.trim(),
+                'rooms': rooms,
+                'meals': _meals,
+                'notes': _notes.text.trim(),
                 'guests': guests,
                 'when': DateTime.now().toIso8601String(),
               });
@@ -703,7 +984,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Thank you — your interest is saved on this device.')));
               _name.clear();
               _phone.clear();
-              _dates.clear();
+              _checkIn.clear();
+              _checkOut.clear();
+              _notes.clear();
             },
             child: const Text('Save my interest'),
           ),
@@ -712,109 +995,226 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _placeCard(String title, String mood, List<String> bullets,
-      String badge, List<Color> headerColors, IconData icon) {
-    return Card(
-      elevation: 4,
-      shadowColor: terracotta.withValues(alpha: 0.25),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: headerColors,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+  Widget _homeCard({
+    required String image,
+    required String title,
+    required String badge,
+    required String mood,
+    required List<String> bullets,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        elevation: 4,
+        shadowColor: _pine.withValues(alpha: 0.25),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                _photo(image, height: 190),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(badge,
+                        style: const TextStyle(
+                            color: terracotta,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(title,
+                            style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: _pine)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _sage,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text('2–3 rooms',
+                            style: TextStyle(
+                                color: _pine,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _pine,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text('Max 6 guests',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(mood, style: const TextStyle(fontSize: 15)),
+                  const SizedBox(height: 10),
+                  for (final b in bullets)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.check, size: 16, color: teal),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(b)),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 26),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(title,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dayCard({
+    required String image,
+    required String title,
+    required String body,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _photo(image, height: 170),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
                       style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white)),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(badge,
-                      style: const TextStyle(
-                          color: terracotta,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold)),
-                ),
-              ],
+                          color: _pine)),
+                  const SizedBox(height: 6),
+                  Text(body),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(mood),
-                const SizedBox(height: 8),
-                for (final b in bullets)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.check,
-                            size: 16, color: teal),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(b)),
-                      ],
-                    ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _standardCard({
+    required IconData icon,
+    required String title,
+    required List<String> bullets,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: _amber, size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: _pine)),
                   ),
-              ],
-            ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final b in bullets)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.check, size: 16, color: teal),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(b)),
+                    ],
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _FactCard extends StatelessWidget {
-  final IconData icon;
+  final String value;
   final String label;
-  const _FactCard({required this.icon, required this.label});
+  const _FactCard({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: teal),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(label,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: _pine)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w600)),
           ],
         ),
       ),
