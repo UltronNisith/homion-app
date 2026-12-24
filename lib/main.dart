@@ -1099,30 +1099,61 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 28),
-          // Footer — the portal's. Staff login is a discreet link
-          // here: guests see it, the admin area itself stays hidden
-          // behind the login screen.
+          // Footer — dark pine, with the UltronNisith credit.
+          // Staff login is a discreet link here: guests see it, the
+          // admin area itself stays hidden behind the login screen.
           Container(
             width: double.infinity,
-            color: _pine,
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+            decoration: const BoxDecoration(
+              color: _pine,
+              border: Border(top: BorderSide(color: _amber, width: 3)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Darjeeling & Kalimpong Homestays',
-                    style: _headingStyle(size: 17, color: Colors.white)),
-                const SizedBox(height: 6),
+                    style: _headingStyle(size: 20, color: Colors.white)),
+                const SizedBox(height: 4),
+                const Text(
+                  'A small home in the hills — not a hotel.',
+                  style: TextStyle(
+                      color: _gold, fontSize: 13, fontStyle: FontStyle.italic),
+                ),
+                const SizedBox(height: 14),
+                Container(height: 1, color: Colors.white24),
+                const SizedBox(height: 14),
                 const Text(
                   '2–3 rooms · max 4–6 guests · coming soon — not yet '
                   'bookable',
-                  style: TextStyle(color: _gold, fontSize: 13),
+                  style: TextStyle(color: Colors.white, fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Booking confirmed only with written confirmation receipt.',
                   style: TextStyle(color: Colors.white70, fontSize: 13),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                    children: [
+                      TextSpan(text: 'A homestay project by '),
+                      TextSpan(
+                        text: 'UltronNisith',
+                        style: TextStyle(
+                            color: _gold, fontWeight: FontWeight.bold),
+                      ),
+                      TextSpan(text: ' · github.com/UltronNisith/homion-app'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'v0.2.0 · Made with care in the North Bengal hills',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
