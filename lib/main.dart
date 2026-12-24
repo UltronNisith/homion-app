@@ -348,67 +348,80 @@ int _i(TextEditingController c, [int fallback = 0]) =>
 
 // ---------- Home (guest) ----------
 
-// Real photos, re-sourced by image search (Dec 2026) from the portal's
-// subjects and preflighted 200 with a cross-origin referer. Each is a
-// NetworkImage with the dawn gradient + mountain drawing as the
-// loading/error fallback, so the page never shows a broken image.
+// Real photos from Wikimedia Commons (Dec 2026). Every URL was checked
+// with a HEAD request: HTTP 200 AND `Access-Control-Allow-Origin: *`.
+// That header matters: Flutter web (CanvasKit) fetches images with XHR,
+// so a photo host without it can never load in the browser — the previous
+// six URLs (tripsafar, elegantjourneys, india.com, anvishaholidays,
+// holidify, tripoto) returned 200 but sent no CORS header, so they all
+// failed and the page fell back to the painted illustration. These
+// Wikimedia URLs load for real. Each photo is shown with the dawn
+// gradient + mountain drawing behind it, so even while loading (or if a
+// host ever fails) the slot is never an empty box.
 const _heroImage =
-    'https://www.tripsafar.co.in/images/route-02-darjeeling.jpg';
-// Darjeeling tea gardens with Kanchenjunga behind (tripsafar.co.in).
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Kanchenjunga_range_from_tea_gardens_of_darjeeling.jpg/1280px-Kanchenjunga_range_from_tea_gardens_of_darjeeling.jpg';
+// Kanchenjunga range seen from the tea gardens of Darjeeling
+// (Wikimedia Commons, Souviknshm, CC BY-SA).
 const _darjeelingImage =
-    'https://server.elegantjourneys.com/repositery/city/darjeeling/beautiful-tea-garden-1796797152.jpg';
-// Darjeeling tea garden, Kanchenjunga on the horizon
-// (elegantjourneys.com).
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Darjeeling%2C_India%2C_Tea_plantations_on_hills.jpg/1280px-Darjeeling%2C_India%2C_Tea_plantations_on_hills.jpg';
+// Tea plantations on the Darjeeling hills
+// (Wikimedia Commons, Vyacheslav Argenberg, CC BY-SA).
 const _kalimpongImage =
-    'https://static.india.com/wp-content/uploads/2022/05/Kalimpong.jpg';
-// Green Kalimpong hillside settlement (india.com).
+    'https://upload.wikimedia.org/wikipedia/commons/5/56/Kalimpong_town%2C_view_from_Delo.jpg';
+// Kalimpong town seen from Delo (Wikimedia Commons).
 const _toyTrainImage =
-    'https://anvishaholidays.com/wp-content/uploads/2025/10/Batasia-loop-Darjeeling-1024x682.jpg';
-// Blue Darjeeling Himalayan Railway Toy Train at Batasia Loop
-// (anvishaholidays.com).
+    'https://upload.wikimedia.org/wikipedia/commons/0/0b/Darjeeling_Toy_Train_at_Batasia_Loop.jpg';
+// Darjeeling Himalayan Railway Toy Train at Batasia Loop
+// (Wikimedia Commons, SupernovaExplosion, CC BY-SA).
 const _homeFoodImage =
-    'https://www.holidify.com/images/cmsuploads/compressed/457903337_20231016184207.jpg';
-// Cosy wooden homestay room, meal set by the window (holidify.com).
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Thukpa.jpg/1280px-Thukpa.jpg';
+// Thukpa — the hot noodle soup of the hills (Wikimedia Commons).
 const _ridgesImage =
-    'https://static2.tripoto.com/media/filter/nl/img/744091/SpotDocument/1533620424_img_20180805_081710_02.jpeg.webp';
-// Layered green ridges and river valley in mist (tripoto.com).
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/View_from_Druk_Sang-Ngag_Choling_Monastery_alias_Dali_Monastery_premises%2C_Darjeeling_11.jpg/1280px-View_from_Druk_Sang-Ngag_Choling_Monastery_alias_Dali_Monastery_premises%2C_Darjeeling_11.jpg';
+// View from Dali Monastery, Darjeeling — ridges and valleys
+// (Wikimedia Commons).
 
 const _pine = Color(0xFF173F2C);
 const _sage = Color(0xFFEEF2EC);
 const _amber = Color(0xFFD9902F);
 const _gold = Color(0xFFF3D9A4);
 
+/// A photo slot that can never render as an empty box. The dawn gradient
+/// with the painted mountains is always underneath; the photo loads on top
+/// of it, and if the photo ever fails the gradient stays — the slot keeps
+/// its exact height either way.
 Widget _photo(String url, {double? height}) {
-  return Image.network(
-    url,
-    height: height,
+  final h = height ?? 200;
+  return SizedBox(
+    height: h,
     width: double.infinity,
-    fit: BoxFit.cover,
-    loadingBuilder: (context, child, progress) {
-      if (progress == null) return child;
-      return Container(
-        height: height,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [duskTeal, teal, warmAmber],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [duskTeal, teal, warmAmber],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
           ),
+          child: CustomPaint(painter: MountainWallpaperPainter()),
         ),
-        child: const Center(
-            child: CircularProgressIndicator(color: Colors.white)),
-      );
-    },
-    errorBuilder: (context, error, stackTrace) => Container(
-      height: height,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [duskTeal, teal, warmAmber],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+        Image.network(
+          url,
+          height: h,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const Center(
+                child: CircularProgressIndicator(color: Colors.white));
+          },
+          errorBuilder: (context, error, stackTrace) =>
+              const SizedBox.shrink(),
         ),
-      ),
-      child: CustomPaint(painter: MountainWallpaperPainter()),
+      ],
     ),
   );
 }
@@ -489,7 +502,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _photo(_heroImage),
+                _photo(_heroImage, height: 560),
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -601,17 +614,16 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          // Quick facts — the portal's four, one line each.
+          // Quick facts — the portal's four, one line each. Fixed-size
+          // cards in a Wrap (not a GridView): on a wide screen a grid
+          // cell's height grows with its width, which rendered these as
+          // very tall, almost empty boxes. Each card is 168×96, always.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.2,
-              children: const [
+            child: const Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
                 _FactCard(
                     value: '2–3',
                     label: 'rooms per home — small by design'),
@@ -681,9 +693,10 @@ class _HomeScreenState extends State<HomeScreen> {
           _dayCard(
             image: _homeFoodImage,
             title: 'Home food, hill style',
-            body: 'Simple, fresh, home-cooked meals. Tell us allergies '
-                'and spice level when you book — we cook for you, not for '
-                'a buffet.',
+            body: 'Thukpa on a cold evening, momos, dal-bhat and '
+                'home-grown vegetables. Simple, fresh, home-cooked meals — '
+                'tell us allergies and spice level when you book, we cook '
+                'for you, not for a buffet.',
           ),
           const SizedBox(height: 12),
           _dayCard(
@@ -691,6 +704,67 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'Ridges, monasteries, silence',
             body: 'Kalimpong\u2019s monasteries and viewpoints, village '
                 'paths, and evenings with nothing scheduled at all.',
+          ),
+          // Good to know — grounded facts about the hills, not slogans.
+          _homeSection('Good to know — the hills, in facts',
+              'The places your stay is built around, as they really are.'),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _FactRow(
+                      title: 'Kanchenjunga — 8,586 m',
+                      body: 'The world’s third-highest mountain. On a '
+                          'clear morning it stands over Darjeeling — '
+                          'and, very rarely, Everest shows far off.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'The Toy Train — running since 1881',
+                      body: 'The Darjeeling Himalayan Railway is a '
+                          'UNESCO World Heritage railway. Ghum, at '
+                          '2,258 m, is India’s highest railway station, '
+                          'and the Batasia Loop was built in 1919.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Tea — the “Champagne of teas”',
+                      body: 'Happy Valley Tea Estate, founded in 1854, '
+                          'is one of Darjeeling’s oldest gardens. '
+                          'Darjeeling tea is called the Champagne of '
+                          'teas — light, floral, and grown nowhere else.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Kalimpong — Tagore’s hill town',
+                      body: 'Rabindranath Tagore’s cottage Chitra Bhanu '
+                          'stands in Kalimpong, and the town’s '
+                          'monasteries and orchid nurseries are a '
+                          'slower counterpoint to Darjeeling.',
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'Photos on this page: Wikimedia Commons — '
+                      'Kanchenjunga from the tea gardens, Darjeeling '
+                      'tea plantations, Kalimpong from Delo, the Toy '
+                      'Train at Batasia Loop, thukpa, and the view from '
+                      'Dali Monastery.',
+                      style:
+                          TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           // The house standard.
           _homeSection('The house standard — every stay, every time',
@@ -1192,6 +1266,36 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// One grounded fact: a bold title and a short body, with a check mark.
+class _FactRow extends StatelessWidget {
+  final String title;
+  final String body;
+  const _FactRow({required this.title, required this.body});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.check_circle, size: 18, color: teal),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, color: _pine)),
+              const SizedBox(height: 2),
+              Text(body, style: const TextStyle(fontSize: 14)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _FactCard extends StatelessWidget {
   final String value;
   final String label;
@@ -1199,23 +1303,31 @@ class _FactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: _pine)),
-            const SizedBox(height: 2),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600)),
-          ],
+    // Fixed compact size — the card is never taller than its content.
+    return SizedBox(
+      width: 168,
+      height: 96,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: _pine)),
+              const SizedBox(height: 2),
+              Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
+          ),
         ),
       ),
     );
