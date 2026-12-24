@@ -361,8 +361,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _phone = TextEditingController();
   final _guests = TextEditingController(text: '4');
   final _dates = TextEditingController();
-  final _search = TextEditingController();
   String _property = 'Darjeeling';
+  final _homesKey = GlobalKey();
 
   @override
   void dispose() {
@@ -370,7 +370,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _phone.dispose();
     _guests.dispose();
     _dates.dispose();
-    _search.dispose();
     super.dispose();
   }
 
@@ -382,12 +381,12 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Decorated hero / wallpaper: Himalayan dawn gradient,
-          // painted mountain ridges, sun and birds — no photos needed.
+          // Hero — portal style: short headline, one paragraph, two CTAs.
+          // Keeps the dawn mountain wallpaper; the words are the portal's.
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Container(
-              height: 380,
+              height: 360,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [duskTeal, teal, warmAmber, sunsetGold],
@@ -401,7 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   CustomPaint(painter: MountainWallpaperPainter()),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 96),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -415,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 color: Colors.white.withValues(alpha: 0.5)),
                           ),
                           child: const Text(
-                            '☀ WEST BENGAL  •  HIMALAYAN FOOTHILLS',
+                            'DARJEELING · KALIMPONG · WEST BENGAL HILLS',
                             style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -423,56 +422,81 @@ class _HomeScreenState extends State<HomeScreen> {
                                 letterSpacing: 1.2),
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        const Text('Darjeeling & Kalimpong',
+                        const SizedBox(height: 12),
+                        const Text(
+                            'Wake up above the clouds, in a home — not a hotel.',
                             style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 30,
+                                fontSize: 28,
                                 fontWeight: FontWeight.w900,
-                                height: 1.05,
+                                height: 1.1,
                                 shadows: [
                                   Shadow(
                                       color: Colors.black38,
                                       blurRadius: 6,
                                       offset: Offset(0, 2))
                                 ])),
-                        const Text('Homestay',
-                            style: TextStyle(
-                                color: sunsetBlush,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w900,
-                                height: 1.05,
-                                shadows: [
-                                  Shadow(
-                                      color: Colors.black38,
-                                      blurRadius: 6,
-                                      offset: Offset(0, 2))
-                                ])),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         const Text('A small home in the hills',
                             style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
+                                color: sunsetBlush,
+                                fontSize: 17,
                                 fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         const Text(
-                          'Wake up above the clouds, to tea gardens, '
-                          'mountain air and home food — 2–3 rooms, one '
-                          'small group at a time, maximum 4–6 guests.',
+                          'Two small homestays being prepared in the North '
+                          'Bengal hills — coming soon, not yet bookable. '
+                          'Just 2–3 rooms each, home-cooked food, and '
+                          'never more than 4–6 guests at a time.',
                           style: TextStyle(color: Colors.white, fontSize: 14),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: const [
-                            _HeroChip(icon: Icons.bed, label: '2–3 rooms'),
-                            _HeroChip(
-                                icon: Icons.groups, label: 'Max 6 guests'),
-                            _HeroChip(
-                                icon: Icons.restaurant,
-                                label: 'Home breakfast & dinner'),
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: _showEnquiryDialog,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: warmAmber,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.mail_outline, size: 18),
+                              label: const Text('Register interest'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                final ctx = _homesKey.currentContext;
+                                if (ctx != null) {
+                                  Scrollable.ensureVisible(ctx,
+                                      duration:
+                                          const Duration(milliseconds: 400));
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white),
+                              ),
+                              icon: const Icon(Icons.landscape, size: 18),
+                              label: const Text('See the two homes'),
+                            ),
                           ],
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'COMING SOON — not yet bookable',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ],
                     ),
@@ -481,158 +505,180 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Search bar, overlapping the hero like a postcard.
-          Transform.translate(
-            offset: const Offset(0, -28),
-            child: Material(
-              elevation: 6,
-              borderRadius: BorderRadius.circular(16),
-              shadowColor: terracotta.withValues(alpha: 0.35),
-              child: TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Search Darjeeling, Kalimpong, rooms…',
-                  prefixIcon:
-                      const Icon(Icons.search, color: terracotta),
-                  suffixIcon: _search.text.isEmpty
-                      ? const Icon(Icons.terrain, color: teal)
-                      : IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () =>
-                              setState(() => _search.clear()),
-                        ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
+          const SizedBox(height: 16),
+          // Four facts, portal style — one line each.
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.4,
+            children: const [
+              _FactCard(icon: Icons.bed, label: '2–3 rooms per home'),
+              _FactCard(icon: Icons.groups, label: '4–6 guests max'),
+              _FactCard(icon: Icons.terrain, label: '2 hill towns'),
+              _FactCard(
+                  icon: Icons.receipt_long, label: 'Transparent bill first'),
+            ],
+          ),
+          // Two homes, two moods of the hills.
+          Column(
+            key: _homesKey,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sectionTitle('Two homes, two moods of the hills'),
+              const Text(
+                'One pilot first — prove the standard, then open the second.',
+                style: TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 8),
+              _placeCard(
+                'Darjeeling — pilot first',
+                'Tea gardens, the Toy Train, and Kanchenjunga on a clear '
+                    'morning. For first-time hill travellers and families.',
+                const [
+                  'Sunrise & tea-garden walks',
+                  'Home breakfast & dinner',
+                  'Quiet hours',
+                ],
+                'Planned pilot — coming soon',
+                [teal, deepGreen],
+                Icons.terrain,
+              ),
+              const SizedBox(height: 10),
+              _placeCard(
+                'Kalimpong — second',
+                'Slower, greener, less rushed. Monasteries, orchids, '
+                    'river valleys and ridge walks.',
+                const [
+                  'Longer stays welcome',
+                  'Work-from-hills friendly',
+                  'Day trips around the weather',
+                ],
+                'Planned second — coming soon',
+                [warmAmber, terracotta],
+                Icons.park,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // One short strip: when we open. Details live in Stays.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: sunsetBlush.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: sunsetGold.withValues(alpha: 0.5)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.schedule, color: terracotta),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'When we open: enquiry → written confirmation → '
+                    'advance → receipt. Details in Stays.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Center(
+            child: Text(
+              'Made with care in the hills · Darjeeling & Kalimpong, '
+              'West Bengal',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEnquiryDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Register your interest'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Bookings are not open yet. Leave your details and we '
+                'will contact you first when the pilot home opens.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Your name',
+                  border: OutlineInputBorder(),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          comingSoonBanner(),
-          decorativeDivider(),
-          sectionTitle('Explore homestays in Darjeeling'),
-          _exploreIntro(),
-          if (_matchesSearch('Darjeeling'))
-            _placeCard(
-              'Darjeeling — pilot first',
-              'Bigger name, more search traffic. Town-edge or village '
-                  'house, chosen for view, water and road access — below '
-                  'our rent ceiling. 2–3 rooms, max 4–6 guests.',
-              'Median homestay room about ₹3,067/night for two '
-                  '(price signal, Nov 2026 — not a promise).',
-              [teal, deepGreen],
-              Icons.terrain,
-            ),
-          if (_matchesSearch('Kalimpong'))
-            _placeCard(
-              'Kalimpong — second place',
-              'Quieter, growing; village stays on the Lava–Lolegaon–'
-                  'Rishyap circuit. Calmer operations, easier access '
-                  'and supplies. Opens only after the pilot proves itself.',
-              'Median homestay room about ₹4,000/night for two '
-                  '(small sample, price signal only).',
-              [warmAmber, terracotta],
-              Icons.park,
-            ),
-          if (!_matchesSearch('Darjeeling') &&
-              !_matchesSearch('Kalimpong'))
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                'No place matches that search yet — try “Darjeeling” '
-                'or “Kalimpong”. Both homes are coming soon.',
-                style: TextStyle(color: Colors.grey),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone / WhatsApp',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-          sectionTitle('What’s included'),
-          const Text(
-            '• Clean, dry, warm room with crisp washed linen\n'
-            '• Attached bathroom with reliable hot water\n'
-            '• Home breakfast and dinner (set menu, one local speciality)\n'
-            '• Drinking water, kettle, Wi-Fi, charging points\n'
-            '• Host help with cars, walks and local tips\n'
-            '• Daily room refresh on request; quiet hours 10 pm – 7 am',
-          ),
-          sectionTitle('House rules (short version)'),
-          const Text(
-            'Maximum 6 guests per place. Valid photo ID for every adult '
-            'guest at check-in. No smoking inside rooms. Visitors only '
-            'with prior permission. Meals pre-ordered by the agreed time. '
-            'Damage beyond normal wear is charged fairly, with a receipt.',
-          ),
-          sectionTitle('How to book (when we open)'),
-          const Text(
-            '1. Send an enquiry below or on WhatsApp.\n'
-            '2. We confirm dates, rooms, meals and the total in writing.\n'
-            '3. Pay the advance — your booking is confirmed only then, '
-            'and you receive a Booking Confirmation Receipt.\n'
-            '4. Balance is payable at check-in, with a payment receipt.',
-          ),
-          const SizedBox(height: 8),
-          legalGateCard(),
-          sectionTitle('Register your interest'),
-          const Text(
-            'Bookings are not open yet. Leave your details and we will '
-            'contact you first when the pilot home opens.',
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _name,
-            decoration: const InputDecoration(
-              labelText: 'Your name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Phone / WhatsApp',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: _property,
-            decoration: const InputDecoration(
-              labelText: 'Interested in',
-              border: OutlineInputBorder(),
-            ),
-            items: const [
-              DropdownMenuItem(
-                  value: 'Darjeeling', child: Text('Darjeeling')),
-              DropdownMenuItem(
-                  value: 'Kalimpong', child: Text('Kalimpong')),
-              DropdownMenuItem(value: 'Either', child: Text('Either')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _property,
+                decoration: const InputDecoration(
+                  labelText: 'Interested in',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'Darjeeling', child: Text('Darjeeling')),
+                  DropdownMenuItem(
+                      value: 'Kalimpong', child: Text('Kalimpong')),
+                  DropdownMenuItem(value: 'Either', child: Text('Either')),
+                ],
+                onChanged: (v) =>
+                    setState(() => _property = v ?? 'Darjeeling'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _dates,
+                decoration: const InputDecoration(
+                  labelText: 'Preferred dates (e.g. 12–15 Apr 2027)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _guests,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Guests (max 6)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Saved locally on this device only. No account, no '
+                'payment is taken here.',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
             ],
-            onChanged: (v) => setState(() => _property = v ?? 'Darjeeling'),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _dates,
-            decoration: const InputDecoration(
-              labelText: 'Preferred dates (e.g. 12–15 Apr 2027)',
-              border: OutlineInputBorder(),
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _guests,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Guests (max 6)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
           FilledButton(
             onPressed: () async {
               final guests = _i(_guests, 0);
@@ -650,7 +696,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 'guests': guests,
                 'when': DateTime.now().toIso8601String(),
               });
-              if (!context.mounted) return;
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                   content: Text(
                       'Thank you — your interest is saved on this device.')));
@@ -658,93 +705,15 @@ class _HomeScreenState extends State<HomeScreen> {
               _phone.clear();
               _dates.clear();
             },
-            child: const Text('Register interest'),
+            child: const Text('Save my interest'),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Saved locally on this device only. No account, no payment '
-            'is taken here.',
-            style: TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 20),
-          decorativeDivider(),
-          // Warm footer strip.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [deepGreen, teal, warmAmber],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.eco, color: sunsetBlush),
-                    SizedBox(width: 8),
-                    Text('Made with care in the hills',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Darjeeling & Kalimpong, West Bengal — tea gardens, '
-                  'mountain air, home food and a host who knows the '
-                  'hills. Small groups only, written standards for '
-                  'everything.',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  bool _matchesSearch(String place) {
-    final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return place.toLowerCase().contains(q) ||
-        'rooms'.contains(q) ||
-        'hills'.contains(q);
-  }
-
-  Widget _exploreIntro() => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        margin: const EdgeInsets.only(bottom: 4),
-        decoration: BoxDecoration(
-          color: sunsetBlush.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: sunsetGold.withValues(alpha: 0.5)),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.explore, color: terracotta),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Two small homes in the hills — one pilot first, '
-                'one after it proves itself. Both coming soon.',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-      );
-
-  Widget _placeCard(
-      String title, String body, String price, List<Color> headerColors, IconData icon) {
+  Widget _placeCard(String title, String mood, List<String> bullets,
+      String badge, List<Color> headerColors, IconData icon) {
     return Card(
       elevation: 4,
       shadowColor: terracotta.withValues(alpha: 0.25),
@@ -790,10 +759,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text('COMING SOON',
-                      style: TextStyle(
+                  child: Text(badge,
+                      style: const TextStyle(
                           color: terracotta,
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.bold)),
                 ),
               ],
@@ -804,18 +773,21 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(body),
+                Text(mood),
                 const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: cream,
-                    borderRadius: BorderRadius.circular(8),
+                for (final b in bullets)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.check,
+                            size: 16, color: teal),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(b)),
+                      ],
+                    ),
                   ),
-                  child: Text(price,
-                      style: const TextStyle(color: Colors.black54)),
-                ),
               ],
             ),
           ),
@@ -825,35 +797,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _HeroChip extends StatelessWidget {
+class _FactCard extends StatelessWidget {
   final IconData icon;
   final String label;
-  const _HeroChip({required this.icon, required this.label});
+  const _FactCard({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 16),
-          const SizedBox(width: 5),
-          Text(label,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600)),
-        ],
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, color: teal),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
 
 // ---------- Stays ----------
 
