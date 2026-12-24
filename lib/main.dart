@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'calculators.dart';
 import 'store.dart';
@@ -22,6 +26,16 @@ const sunsetGold = Color(0xFFF59E0B);
 const sunsetBlush = Color(0xFFFDE68A);
 const duskTeal = Color(0xFF0B2E35);
 const pineDark = Color(0xFF0B3B2E);
+
+// Mature typography: Playfair Display (serif) for headings, Inter
+// (clean sans) for body text, via google_fonts. The theme below sets
+// Inter as the app-wide body font; headings use these helpers.
+TextStyle _displayStyle({double size = 32, Color color = Colors.white}) =>
+    GoogleFonts.playfairDisplay(
+        fontSize: size, fontWeight: FontWeight.w800, color: color, height: 1.08);
+TextStyle _headingStyle({double size = 23, Color color = _pine}) =>
+    GoogleFonts.playfairDisplay(
+        fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.15);
 
 // Himalayan dawn wallpaper: layered mountain silhouettes, sun and birds.
 // Drawn with CustomPaint only — no external images, no new dependencies.
@@ -152,9 +166,14 @@ class HomestayApp extends StatelessWidget {
         ),
         useMaterial3: true,
         scaffoldBackgroundColor: cream,
-        appBarTheme: const AppBarTheme(
+        textTheme: GoogleFonts.interTextTheme(),
+        appBarTheme: AppBarTheme(
           backgroundColor: deepGreen,
           foregroundColor: Colors.white,
+          titleTextStyle: GoogleFonts.playfairDisplay(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Colors.white),
         ),
       ),
       home: RootScreen(store: store),
@@ -175,17 +194,19 @@ class _RootScreenState extends State<RootScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      HomeScreen(store: widget.store),
-      const StaysScreen(),
-      FinanceScreen(store: widget.store),
-      DocumentsScreen(store: widget.store),
-      SettingsScreen(store: widget.store),
-    ];
+    // Pages are built INSIDE the AnimatedBuilder: building the list once
+    // outside it meant store changes (e.g. guest login) never rebuilt the
+    // visible page, so the app bar kept showing the logged-out state.
     return Scaffold(
       body: AnimatedBuilder(
         animation: widget.store,
-        builder: (_, __) => pages[_index],
+        builder: (_, __) => [
+          HomeScreen(store: widget.store),
+          const StaysScreen(),
+          FinanceScreen(store: widget.store),
+          DocumentsScreen(store: widget.store),
+          SettingsScreen(store: widget.store),
+        ][_index],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -221,11 +242,7 @@ Widget sectionTitle(String text) => Padding(
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: deepGreen)),
+            child: Text(text, style: _headingStyle(size: 19, color: deepGreen)),
           ),
         ],
       ),
@@ -380,6 +397,45 @@ const _ridgesImage =
     'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/View_from_Druk_Sang-Ngag_Choling_Monastery_alias_Dali_Monastery_premises%2C_Darjeeling_11.jpg/1280px-View_from_Druk_Sang-Ngag_Choling_Monastery_alias_Dali_Monastery_premises%2C_Darjeeling_11.jpg';
 // View from Dali Monastery, Darjeeling — ridges and valleys
 // (Wikimedia Commons).
+const _tigerHillSunriseImage =
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Kanchenjunga_range_from_Tiger_Hill%2C_Darjeeling.jpg/1280px-Kanchenjunga_range_from_Tiger_Hill%2C_Darjeeling.jpg';
+// Kanchenjunga range from Tiger Hill, Darjeeling (Wikimedia Commons).
+const _cloudyKalimpongImage =
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Cloudy_kalimpong.jpg/1280px-Cloudy_kalimpong.jpg';
+// Cloudy Kalimpong (Wikimedia Commons).
+const _sunsetDarjeelingImage =
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Darjeeling%2C_India%2C_Darjeeling_city_after_sunset.jpg/1280px-Darjeeling%2C_India%2C_Darjeeling_city_after_sunset.jpg';
+// Darjeeling city after sunset (Wikimedia Commons).
+
+/// One slide of the hero carousel: a real photo and the grounded
+/// label for what it actually shows — morning, noon, rainy/foggy,
+/// or evening in the hills.
+class _CarouselSlide {
+  final String image;
+  final String label;
+  final String caption;
+  const _CarouselSlide(
+      {required this.image, required this.label, required this.caption});
+}
+
+const _heroSlides = [
+  _CarouselSlide(
+      image: _tigerHillSunriseImage,
+      label: 'Morning',
+      caption: 'Sunrise over Kanchenjunga from Tiger Hill'),
+  _CarouselSlide(
+      image: _heroImage,
+      label: 'Noon',
+      caption: 'Kanchenjunga in clear daylight, above the tea gardens'),
+  _CarouselSlide(
+      image: _cloudyKalimpongImage,
+      label: 'Rainy & foggy',
+      caption: 'Monsoon clouds rolling over Kalimpong'),
+  _CarouselSlide(
+      image: _sunsetDarjeelingImage,
+      label: 'Evening',
+      caption: 'Darjeeling town lights after sunset'),
+];
 
 const _pine = Color(0xFF173F2C);
 const _sage = Color(0xFFEEF2EC);
@@ -426,17 +482,179 @@ Widget _photo(String url, {double? height}) {
   );
 }
 
+/// A photo carousel that covers its images properly (BoxFit.cover,
+/// fixed height, no distortion, no empty boxes). Auto-advances every
+/// 5 seconds on the web, with dots and arrows to swipe manually.
+/// The dawn gradient + painted mountains are always underneath, so a
+/// slot is never blank while a photo loads or if one ever fails.
+/// Auto-advance runs only on the web (kIsWeb): in widget tests a
+/// periodic timer would keep pumpAndSettle waiting forever.
+class _PhotoCarousel extends StatefulWidget {
+  final List<_CarouselSlide> slides;
+  final double height;
+  final bool showCaption;
+  final bool showArrows;
+  const _PhotoCarousel(
+      {required this.slides,
+      required this.height,
+      this.showCaption = true,
+      this.showArrows = false});
+
+  @override
+  State<_PhotoCarousel> createState() => _PhotoCarouselState();
+}
+
+class _PhotoCarouselState extends State<_PhotoCarousel> {
+  final _controller = PageController();
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb && widget.slides.length > 1) {
+      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!mounted) return;
+        _goTo((_index + 1) % widget.slides.length);
+      });
+    }
+  }
+
+  void _goTo(int i) {
+    _controller.animateToPage(i,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = widget.slides[_index];
+    return SizedBox(
+      height: widget.height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [duskTeal, teal, warmAmber],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+            child: CustomPaint(painter: MountainWallpaperPainter()),
+          ),
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.slides.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (context, i) {
+              final s = widget.slides[i];
+              return Image.network(
+                s.image,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const Center(
+                      child: CircularProgressIndicator(color: Colors.white));
+                },
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              );
+            },
+          ),
+          if (widget.showCaption && slide.label.isNotEmpty)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text('${slide.label} — ${slide.caption}',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ),
+          if (widget.showArrows && widget.slides.length > 1) ...[
+            Positioned(
+              left: 8,
+              top: widget.height / 2 - 20,
+              child: _carouselArrow(Icons.chevron_left,
+                  () => _goTo((_index - 1 + widget.slides.length) % widget.slides.length)),
+            ),
+            Positioned(
+              right: 8,
+              top: widget.height / 2 - 20,
+              child: _carouselArrow(Icons.chevron_right,
+                  () => _goTo((_index + 1) % widget.slides.length)),
+            ),
+          ],
+          if (widget.slides.length > 1)
+            Positioned(
+              bottom: 10,
+              right: 14,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < widget.slides.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 5),
+                      child: InkWell(
+                        onTap: () => _goTo(i),
+                        child: Container(
+                          width: i == _index ? 16 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: i == _index
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _carouselArrow(IconData icon, VoidCallback onTap) => Material(
+      color: Colors.black.withValues(alpha: 0.35),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(icon, color: Colors.white, size: 26),
+        ),
+      ),
+    );
+
 Widget _homeSection(String title, String intro) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 28, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                  color: _pine,
-                  height: 1.15)),
+          Text(title, style: _headingStyle()),
           if (intro.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(intro,
@@ -490,9 +708,41 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final name = widget.store.settings['homestayName'] as String? ?? '';
+    final guest = widget.store.guestSession;
     return Scaffold(
       backgroundColor: _sage,
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(
+        title: Text(name.isEmpty ? 'Darjeeling & Kalimpong Homestay' : name),
+        actions: [
+          if (guest == null)
+            TextButton.icon(
+              onPressed: _showGuestLoginDialog,
+              icon: const Icon(Icons.person_outline,
+                  color: Colors.white, size: 18),
+              label: const Text('Guest login',
+                  style: TextStyle(color: Colors.white)),
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Chip(
+                label: Text('Hi, ${guest['name'] ?? 'guest'}'),
+                backgroundColor: _gold,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Log out',
+              icon: const Icon(Icons.logout),
+              onPressed: () async {
+                await widget.store.logoutGuest();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Logged out (guest demo).')));
+              },
+            ),
+          ],
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -502,7 +752,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _photo(_heroImage, height: 560),
+                _PhotoCarousel(
+                    slides: _heroSlides, height: 560, showArrows: true),
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -530,19 +781,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             letterSpacing: 1.4),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         'Wake up above the clouds, in a home — not a hotel.',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            height: 1.1,
-                            shadows: [
-                              Shadow(
-                                  color: Colors.black45,
-                                  blurRadius: 8,
-                                  offset: Offset(0, 2))
-                            ]),
+                        style: _displayStyle(size: 34).copyWith(shadows: const [
+                          Shadow(
+                              color: Colors.black45,
+                              blurRadius: 8,
+                              offset: Offset(0, 2))
+                        ]),
                       ),
                       const SizedBox(height: 12),
                       const Text('A small home in the hills',
@@ -650,7 +896,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   'the same promise: small, calm, and honest.'),
               const SizedBox(height: 12),
               _homeCard(
-                image: _darjeelingImage,
+                images: [_darjeelingImage, _tigerHillSunriseImage],
                 title: 'Darjeeling',
                 badge: 'Planned pilot — coming soon',
                 mood: 'Tea gardens, the heritage Toy Train, and '
@@ -664,7 +910,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
               _homeCard(
-                image: _kalimpongImage,
+                images: [_kalimpongImage, _cloudyKalimpongImage],
                 title: 'Kalimpong',
                 badge: 'Planned second — coming soon',
                 mood: 'Slower, greener, less rushed. Monasteries, orchid '
@@ -853,29 +1099,40 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 28),
-          // Footer — the portal's.
+          // Footer — the portal's. Staff login is a discreet link
+          // here: guests see it, the admin area itself stays hidden
+          // behind the login screen.
           Container(
             width: double.infinity,
             color: _pine,
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Darjeeling & Kalimpong Homestays',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold)),
-                SizedBox(height: 6),
-                Text(
+                    style: _headingStyle(size: 17, color: Colors.white)),
+                const SizedBox(height: 6),
+                const Text(
                   '2–3 rooms · max 4–6 guests · coming soon — not yet '
                   'bookable',
                   style: TextStyle(color: _gold, fontSize: 13),
                 ),
-                SizedBox(height: 4),
-                Text(
+                const SizedBox(height: 4),
+                const Text(
                   'Booking confirmed only with written confirmation receipt.',
                   style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            AdminLoginScreen(store: widget.store)),
+                  ),
+                  icon: const Icon(Icons.lock_outline,
+                      color: _gold, size: 16),
+                  label: const Text('Staff login',
+                      style: TextStyle(color: _gold, fontSize: 13)),
                 ),
               ],
             ),
@@ -885,7 +1142,82 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _showGuestLoginDialog() async {
+    final nameC = TextEditingController(
+        text: '${widget.store.guestSession?['name'] ?? ''}');
+    final contactC = TextEditingController(
+        text: '${widget.store.guestSession?['contact'] ?? ''}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Guest login (demo)'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Demo login for now — saved only on this device. '
+                'No password, no account server yet. Logging in '
+                'greets you by name and pre-fills your enquiry form.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameC,
+                decoration: const InputDecoration(
+                  labelText: 'Your name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: contactC,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone / WhatsApp or email',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (nameC.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Please add your name.')));
+                return;
+              }
+              await widget.store.loginGuest(
+                  name: nameC.text.trim(),
+                  contact: contactC.text.trim());
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop(true);
+            },
+            child: const Text('Log in as guest'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Welcome, ${widget.store.guestSession?['name'] ?? 'guest'} '
+              '(guest demo).')));
+    }
+  }
+
   Future<void> _showEnquiryDialog() async {
+    // Pre-fill from the guest login, if the guest is logged in.
+    final gs = widget.store.guestSession;
+    if (gs != null) {
+      if (_name.text.isEmpty) _name.text = gs['name'] as String? ?? '';
+      if (_phone.text.isEmpty) _phone.text = gs['contact'] as String? ?? '';
+    }
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1037,6 +1369,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     content: Text('Rooms needed: 1–3.')));
                 return;
               }
+              final messenger = ScaffoldMessenger.of(context);
               await widget.store.addEnquiry({
                 'name': _name.text.trim(),
                 'phone': _phone.text.trim(),
@@ -1053,7 +1386,7 @@ class _HomeScreenState extends State<HomeScreen> {
               });
               if (!ctx.mounted) return;
               Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              messenger.showSnackBar(const SnackBar(
                   content: Text(
                       'Thank you — your interest is saved on this device.')));
               _name.clear();
@@ -1070,7 +1403,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _homeCard({
-    required String image,
+    required List<String> images,
     required String title,
     required String badge,
     required String mood,
@@ -1090,7 +1423,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Stack(
               children: [
-                _photo(image, height: 190),
+                _PhotoCarousel(
+                  slides: [
+                    for (final u in images)
+                      _CarouselSlide(image: u, label: '', caption: ''),
+                  ],
+                  height: 190,
+                  showCaption: false,
+                ),
                 Positioned(
                   top: 10,
                   right: 10,
@@ -1118,11 +1458,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(title,
-                            style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: _pine)),
+                        child: Text(title, style: _headingStyle(size: 20)),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -1199,11 +1535,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: _pine)),
+                  Text(title, style: _headingStyle(size: 17)),
                   const SizedBox(height: 6),
                   Text(body),
                 ],
@@ -1237,11 +1569,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(icon, color: _amber, size: 26),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(title,
-                        style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: _pine)),
+                    child: Text(title, style: _headingStyle(size: 17)),
                   ),
                 ],
               ),
@@ -1283,9 +1611,7 @@ class _FactRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: _pine)),
+              Text(title, style: _headingStyle(size: 15)),
               const SizedBox(height: 2),
               Text(body, style: const TextStyle(fontSize: 14)),
             ],
@@ -1316,9 +1642,9 @@ class _FactCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(value,
-                  style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                  style: GoogleFonts.playfairDisplay(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                       color: _pine)),
               const SizedBox(height: 2),
               Text(label,
@@ -1631,7 +1957,8 @@ class SettingsScreen extends StatelessWidget {
           sectionTitle('Staff login (hidden admin)'),
           const Text(
             'The admin / manager area is NOT in the guest navigation. '
-            'It opens only from here, with a PIN. Demo PIN: 1234. '
+            'It opens only from here — or from the discreet link in '
+            'the home-page footer — with a demo account + PIN 1234. '
             'Replace with real auth before production.',
           ),
           const SizedBox(height: 10),
@@ -1645,10 +1972,13 @@ class SettingsScreen extends StatelessWidget {
           ),
           sectionTitle('About this app'),
           const Text(
-            'Darjeeling & Kalimpong Homestay, version 0.1.0. '
+            'Darjeeling & Kalimpong Homestay, version 0.2.0. '
             'Local-only storage: enquiries, bookings, staff, guests and '
             'documents are saved on this device only. No backend, no '
-            'real payments, no real auth server.\n\n'
+            'real payments, no real auth server — guest and staff '
+            'logins are demos for now. A containerised microservices '
+            'draft (API + Postgres) lives in services/ in the repo; '
+            'it is not deployed.\n\n'
             'Both homes are COMING SOON and not yet bookable. '
             'Homestay name, rates, times, advance % and cancellation '
             'slabs are placeholders until real local figures are set.',

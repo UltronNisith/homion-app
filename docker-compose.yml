@@ -1,0 +1,64 @@
+# docker-compose.yml — Darjeeling & Kalimpong Homestay (DRAFT).
+#
+# Containerised microservices layout. This is a DRAFT: the API runs on
+# in-memory stub data, the database is seeded but not yet connected to
+# the API, and the live site is still the static Flutter build on
+# GitHub Pages — nothing here is deployed yet.
+#
+#   docker compose up --build
+#   frontend: http://localhost:8080   api: http://localhost:3000/health
+#   db:       localhost:5432 (postgres / homestay)
+#
+# Copy .env.example to .env and set real passwords before any real use.
+# The default POSTGRES_PASSWORD below is a local-dev placeholder only.
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: services/frontend/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    environment:
+      - API_BASE_URL=http://api:3000
+
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATABASE_URL=postgres://homestay:${POSTGRES_PASSWORD:-homestay-dev-only}@db:5432/homestay
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=homestay
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-homestay-dev-only}
+      - POSTGRES_DB=homestay
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./services/db/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./services/db/002_seed.sql:/docker-entrypoint-initdb.d/002_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homestay -d homestay"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

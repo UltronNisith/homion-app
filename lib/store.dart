@@ -36,6 +36,10 @@ class HomestayStore extends ChangeNotifier {
   List<Map<String, dynamic>> documents = [];
   Map<String, bool> dailyChecklist = {};
 
+  /// Guest login session (demo, local only): {'name': ..., 'contact': ...}.
+  /// Null when no guest is logged in. Saved on this device only.
+  Map<String, dynamic>? guestSession;
+
   static const dailyChecklistItems = [
     'Breakfast on time; water tank, geyser, Wi-Fi checked',
     'Today’s arrivals and departures confirmed on WhatsApp',
@@ -58,6 +62,8 @@ class HomestayStore extends ChangeNotifier {
     complaints = _readList('complaints');
     maintenance = _readList('maintenance');
     documents = _readList('documents');
+    final gs = _readMap('guestSession');
+    if (gs.isNotEmpty) guestSession = gs;
     final cl = _readMap('checklist');
     dailyChecklist = {
       for (final item in dailyChecklistItems) item: cl[item] == true,
@@ -124,6 +130,22 @@ class HomestayStore extends ChangeNotifier {
 
   Future<void> _saveList(String key, List<Map<String, dynamic>> list) async {
     await _save(key, list);
+    notifyListeners();
+  }
+
+  Future<void> loginGuest({required String name, required String contact}) async {
+    guestSession = {
+      'name': name,
+      'contact': contact,
+      'when': DateTime.now().toIso8601String(),
+    };
+    await _save('guestSession', guestSession!);
+    notifyListeners();
+  }
+
+  Future<void> logoutGuest() async {
+    guestSession = null;
+    await _prefs?.remove('guestSession');
     notifyListeners();
   }
 

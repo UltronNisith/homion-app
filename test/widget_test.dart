@@ -15,15 +15,48 @@ void main() {
 
     expect(find.textContaining('COMING SOON'), findsWidgets);
     expect(find.text('A small home in the hills'), findsOneWidget);
+    // Hero carousel: first slide is the morning view.
+    expect(
+        find.text('Morning — Sunrise over Kanchenjunga from Tiger Hill'),
+        findsOneWidget);
+    // Guest login is visible; the admin area is not in guest navigation
+    // (only a discreet Staff login link in the footer — scroll to it,
+    // the home ListView builds lazily).
+    expect(find.text('Guest login'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Staff login'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    expect(find.text('Staff login'), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
     await tester.dragUntilVisible(
       find.text('Register interest'),
       find.byType(ListView),
       const Offset(0, -300),
     );
     expect(find.text('Register interest'), findsOneWidget);
-    // Guest navigation must not expose the admin area.
-    expect(find.text('Admin'), findsNothing);
-    expect(find.text('Staff login'), findsNothing);
+  });
+
+  testWidgets('guest login greets the guest by name',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = HomestayStore();
+    await store.init();
+    await tester.pumpWidget(HomestayApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guest login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guest login (demo)'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Your name'), 'Asha');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Phone / WhatsApp or email'),
+        '9876543210');
+    await tester.tap(find.text('Log in as guest'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hi, Asha'), findsOneWidget);
   });
 
   testWidgets('finance tab opens and calculates a quote',

@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2"},"description":"Darjeeling & Kalimpong Homestay API — draft. In-memory stub data only; no real database is connected yet.","main":"server.js","name":"homestay-api","private":true,"scripts":{"start":"node server.js"},"type":"commonjs","version":"0.1.0"}

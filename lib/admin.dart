@@ -15,14 +15,27 @@ class AdminLoginScreen extends StatefulWidget {
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
 }
 
+/// Demo staff accounts (local only, for now). The role comes from the
+/// account used — Owner / Admin has full access, Manager has
+/// operations + guests (no finance settings), Helper has daily
+/// checklists only. All use PIN 1234. Replace with real auth before
+/// production; never ship these accounts.
+const demoStaffAccounts = {
+  'owner@homestay.demo': 'Owner / Admin',
+  'manager@homestay.demo': 'Manager',
+  'helper@homestay.demo': 'Helper',
+};
+
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final _pin = TextEditingController();
+  final _user = TextEditingController();
   String _role = 'Owner / Admin';
   String? _error;
 
   @override
   void dispose() {
     _pin.dispose();
+    _user.dispose();
     super.dispose();
   }
 
@@ -35,10 +48,28 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         children: [
           const Text(
             'Staff only. Guests do not see this area.\n'
-            'Demo PIN: 1234 — replace with real auth before production.',
+            'Demo accounts (all PIN 1234) — replace with real auth '
+            'before production.',
             style: TextStyle(color: Colors.grey),
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'DEMO — owner@homestay.demo (Owner / Admin, full access) • '
+            'manager@homestay.demo (Manager) • helper@homestay.demo '
+            '(Helper, checklists only)',
+            style: TextStyle(fontSize: 13),
+          ),
           const SizedBox(height: 16),
+          TextField(
+            controller: _user,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Staff email (demo account)',
+              hintText: 'owner@homestay.demo',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _pin,
             keyboardType: TextInputType.number,
@@ -50,6 +81,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          // Shown for reference only — the account decides the role.
           DropdownButtonFormField<String>(
             value: _role,
             decoration: const InputDecoration(
@@ -70,13 +102,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () {
+              final user = _user.text.trim().toLowerCase();
+              final accountRole = demoStaffAccounts[user];
+              if (accountRole == null) {
+                setState(() => _error =
+                    'Unknown demo account — use one shown above.');
+                return;
+              }
               if (_pin.text.trim() != HomestayStore.demoAdminPin) {
                 setState(() => _error = 'Wrong PIN (demo PIN is 1234).');
                 return;
               }
               Navigator.of(context).pushReplacement(MaterialPageRoute(
-                  builder: (_) =>
-                      AdminScreen(store: widget.store, role: _role)));
+                  builder: (_) => AdminScreen(
+                      store: widget.store, role: accountRole)));
             },
             child: const Text('Log in'),
           ),
