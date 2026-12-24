@@ -1173,7 +1173,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                             color: _gold, fontWeight: FontWeight.bold),
                       ),
-                      TextSpan(text: ' · github.com/UltronNisith/homion-app'),
                     ],
                   ),
                 ),
