@@ -180,12 +180,13 @@ class DocumentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HomionAppBar(store: store),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Document Studio', style: headingStyle(size: 20)),
+    // Content-only: the staff shell provides the one shared
+    // HomionAppBar. No second Scaffold/AppBar here — that used to
+    // render a second header stacked under the shared one.
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Document Studio', style: headingStyle(size: 20)),
           const SizedBox(height: 8),
           const Text(
             'Fill a form in the app and generate a plain-text summary to '
@@ -223,7 +224,6 @@ class DocumentsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           HomionFooter(store: store),
         ],
-      ),
     );
   }
 }

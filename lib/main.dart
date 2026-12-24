@@ -252,7 +252,11 @@ class _RootScreenState extends State<RootScreen> {
           );
         }
         // Staff mode: only the role's allowed sections, each with the
-        // same header and footer as the guest page.
+        // same header and footer as the guest page. ONE shell only:
+        // this Scaffold owns the HomionAppBar and the bottom
+        // navigation. The destination pages are content-only
+        // (ListView + HomionFooter) and must NOT build their own
+        // Scaffold/AppBar, or the header appears twice, stacked.
         final dests = _destsFor(role, widget.store);
         final idx = _index.clamp(0, dests.length - 1);
         return Scaffold(
@@ -2339,12 +2343,16 @@ class StaysScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HomionAppBar(store: store),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          comingSoonBanner(),
+    // Content-only: RootScreen's staff shell already provides the one
+    // shared HomionAppBar and the bottom navigation. This page must NOT
+    // build a second Scaffold/AppBar — that used to render a second
+    // header stacked under the shared one.
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Stays', style: _headingStyle()),
+        const SizedBox(height: 8),
+        comingSoonBanner(),
           sectionTitle('Rooms'),
           infoCard(
             title: '2 rooms — max 4 guests',
@@ -2403,7 +2411,6 @@ class StaysScreen extends StatelessWidget {
           const SizedBox(height: 16),
           HomionFooter(store: store),
         ],
-      ),
     );
   }
 }
@@ -2451,16 +2458,18 @@ class _FinanceScreenState extends State<FinanceScreen> {
   Widget build(BuildContext context) {
     final advancePct = widget.store.advancePercent;
     final setup = setupBudgetByShare(_d(_setupTotal));
-    return Scaffold(
-      appBar: HomionAppBar(store: widget.store),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'All figures are placeholders until real local quotes arrive. '
-            'Nothing here is a final price.',
-            style: TextStyle(color: Colors.grey),
-          ),
+    // Content-only: the staff shell provides the one shared
+    // HomionAppBar. No second Scaffold/AppBar here (see StaysScreen).
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Finance', style: _headingStyle()),
+        const SizedBox(height: 8),
+        const Text(
+          'All figures are placeholders until real local quotes arrive. '
+          'Nothing here is a final price.',
+          style: TextStyle(color: Colors.grey),
+        ),
           sectionTitle('Guest stay quote'),
           Row(children: [
             Expanded(child: numField('Rooms', _qRooms)),
@@ -2592,7 +2601,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
           const SizedBox(height: 16),
           HomionFooter(store: widget.store),
         ],
-      ),
     );
   }
 }
@@ -2605,12 +2613,14 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HomionAppBar(store: store),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          sectionTitle('House details — set once, used on every document'),
+    // Content-only: the staff shell provides the one shared
+    // HomionAppBar. No second Scaffold/AppBar here (see StaysScreen).
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Settings', style: _headingStyle()),
+        const SizedBox(height: 8),
+        sectionTitle('House details — set once, used on every document'),
           _settingTile(context, store, 'homestayName', 'Homestay name'),
           _settingTile(context, store, 'phone', 'Phone / WhatsApp'),
           _settingTile(context, store, 'email', 'Email'),
@@ -2653,7 +2663,6 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           HomionFooter(store: store),
         ],
-      ),
     );
   }
 

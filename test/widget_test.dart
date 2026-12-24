@@ -85,12 +85,14 @@ void main() {
     final store = await freshStore();
     await pumpApp(tester, store);
 
-    // No bottom navigation at all for guests.
+    // No bottom navigation at all for guests, and exactly one header.
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppBar), findsOneWidget);
     expect(find.text('Stays'), findsNothing);
     expect(find.text('Finance'), findsNothing);
     expect(find.text('Documents'), findsNothing);
     expect(find.text('Settings'), findsNothing);
+    expect(find.text('Operations'), findsNothing);
     // But the shared header and footer are there.
     expect(find.text('Homion'), findsWidgets);
     await tester.scrollUntilVisible(
@@ -166,6 +168,29 @@ void main() {
     expect(find.text('Best months to visit — a general guide'),
         findsOneWidget);
     expect(find.textContaining('Guide only — not occupancy'), findsOneWidget);
+  });
+
+  testWidgets('staff screens share exactly one Homion header',
+      (WidgetTester tester) async {
+    final store = await freshStore();
+    await pumpApp(tester, store);
+
+    await staffLogin(tester, 'owner@homestay.demo', '1234');
+    // Every staff destination uses the one shared HomionAppBar from
+    // the staff shell — never a second header stacked under it.
+    // (Guest home already asserts exactly one AppBar above.)
+    for (final dest in ['Stays', 'Finance', 'Documents', 'Settings']) {
+      await tester.tap(find.text(dest));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Homion'), findsWidgets);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    }
+    // Operations destination: content-only page in the same shell.
+    await tester.tap(find.text('Operations'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('Homion'), findsWidgets);
   });
 
   testWidgets('guest login greets the guest by name',
