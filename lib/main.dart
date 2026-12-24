@@ -42,6 +42,12 @@ TextStyle _headingStyle({double size = 23, Color color = _pine}) =>
     GoogleFonts.playfairDisplay(
         fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.15);
 
+// Public alias for other libraries (admin.dart, docs.dart): private
+// identifiers are library-scoped, so the shared header/footer screens
+// use this one.
+TextStyle headingStyle({double size = 23, Color color = _pine}) =>
+    _headingStyle(size: size, color: color);
+
 // Himalayan dawn wallpaper: layered mountain silhouettes, sun and birds.
 // Drawn with CustomPaint only — no external images, no new dependencies.
 class MountainWallpaperPainter extends CustomPainter {
@@ -197,36 +203,134 @@ class RootScreen extends StatefulWidget {
 class _RootScreenState extends State<RootScreen> {
   int _index = 0;
 
+  /// Staff destinations, by role. Guests get none of these — the guest
+  /// landing page has no bottom navigation at all. Owner / Admin sees
+  /// everything, Manager sees Stays + Documents (+ Operations), Helper
+  /// sees Operations only. Every role can preview the guest landing
+  /// page via Home.
+  List<_StaffDest> _destsFor(String role, HomestayStore store) {
+    final home = _StaffDest(
+        'Home', Icons.home, HomeScreen(store: store));
+    final stays = _StaffDest(
+        'Stays', Icons.landscape, StaysScreen(store: store));
+    final finance = _StaffDest(
+        'Finance', Icons.calculate, FinanceScreen(store: store));
+    final docs = _StaffDest(
+        'Documents', Icons.description, DocumentsScreen(store: store));
+    final settings = _StaffDest(
+        'Settings', Icons.settings, SettingsScreen(store: store));
+    final ops = _StaffDest('Operations', Icons.build,
+        _StaffOperationsScreen(store: store, role: role));
+    switch (role) {
+      case 'Owner / Admin':
+        return [home, stays, finance, docs, settings, ops];
+      case 'Manager':
+        return [home, stays, docs, ops];
+      case 'Helper':
+        return [home, ops];
+      default:
+        return [home];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Pages are built INSIDE the AnimatedBuilder: building the list once
     // outside it meant store changes (e.g. guest login) never rebuilt the
     // visible page, so the app bar kept showing the logged-out state.
-    return Scaffold(
-      body: AnimatedBuilder(
-        animation: widget.store,
-        builder: (_, __) => [
-          HomeScreen(store: widget.store),
-          const StaysScreen(),
-          FinanceScreen(store: widget.store),
-          DocumentsScreen(store: widget.store),
-          SettingsScreen(store: widget.store),
-        ][_index],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.landscape), label: 'Stays'),
-          NavigationDestination(
-              icon: Icon(Icons.calculate), label: 'Finance'),
-          NavigationDestination(
-              icon: Icon(Icons.description), label: 'Documents'),
-          NavigationDestination(
-              icon: Icon(Icons.settings), label: 'Settings'),
-        ],
-      ),
+    return AnimatedBuilder(
+      animation: widget.store,
+      builder: (_, __) {
+        final role = widget.store.staffRole;
+        // Guest mode: landing page only. No bottom navigation, no
+        // Stays / Finance / Documents / Settings anywhere on the page.
+        // Staff areas open only from the Staff login link in the footer.
+        if (role == null) {
+          return Scaffold(
+            appBar: HomionAppBar(store: widget.store),
+            body: HomeScreen(store: widget.store),
+          );
+        }
+        // Staff mode: only the role's allowed sections, each with the
+        // same header and footer as the guest page.
+        final dests = _destsFor(role, widget.store);
+        final idx = _index.clamp(0, dests.length - 1);
+        return Scaffold(
+          appBar: HomionAppBar(store: widget.store),
+          body: dests[idx].page,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: idx,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: [
+              for (final d in dests)
+                NavigationDestination(icon: Icon(d.icon), label: d.label),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StaffDest {
+  final String label;
+  final IconData icon;
+  final Widget page;
+  const _StaffDest(this.label, this.icon, this.page);
+}
+
+/// Staff landing for the Operations destination: a short role summary
+/// and a button into the full Operations / Employees / Guests admin
+/// screen (which itself carries the same header and footer).
+class _StaffOperationsScreen extends StatelessWidget {
+  final HomestayStore store;
+  final String role;
+  const _StaffOperationsScreen({required this.store, required this.role});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Operations', style: _headingStyle()),
+              const SizedBox(height: 8),
+              Text(
+                role == 'Helper'
+                    ? 'Signed in as Helper — daily checklists only.'
+                    : role == 'Manager'
+                        ? 'Signed in as Manager — operations and guests. '
+                            'No finance settings.'
+                        : 'Signed in as Owner / Admin — full access.',
+                style: const TextStyle(fontSize: 15),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          AdminScreen(store: store, role: role)),
+                ),
+                icon: const Icon(Icons.build),
+                label: const Text(
+                    'Open Operations — rooms, checklist, enquiries'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Demo login (PIN 1234) — replace with real auth before '
+                'production. Log out from the header or the footer below '
+                'to return to the guest page.',
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        HomionFooter(store: store),
+      ],
     );
   }
 }
@@ -324,6 +428,263 @@ Widget legalGateCard() => Card(
         ),
       ),
     );
+
+
+// ---------- shared header & footer (identical on every screen) ----------
+
+/// Guest login dialog (demo, local only). Shared by the header on every
+/// screen, so the flow is the same wherever the button is tapped.
+/// Returns true when the guest logged in.
+Future<bool> showGuestLoginDialog(
+    BuildContext context, HomestayStore store) async {
+  final nameC = TextEditingController(
+      text: '${store.guestSession?['name'] ?? ''}');
+  final contactC = TextEditingController(
+      text: '${store.guestSession?['contact'] ?? ''}');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Guest login (demo)'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Demo login for now — saved only on this device. '
+              'No password, no account server yet. Logging in '
+              'greets you by name and pre-fills your enquiry form.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nameC,
+              decoration: const InputDecoration(
+                labelText: 'Your name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: contactC,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Phone / WhatsApp or email',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (nameC.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Please add your name.')));
+              return;
+            }
+            await store.loginGuest(
+                name: nameC.text.trim(), contact: contactC.text.trim());
+            if (!ctx.mounted) return;
+            Navigator.of(ctx).pop(true);
+          },
+          child: const Text('Log in as guest'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// The one header used on every screen: Homion wordmark + the two towns
+/// as the subtitle, then Guest login (or the guest greeting + log-out)
+/// for guests, or the staff role chip + staff log-out for staff.
+class HomionAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final HomestayStore store;
+  const HomionAppBar({super.key, required this.store});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final name = store.settings['homestayName'] as String? ?? '';
+    // The old placeholder '[Homestay Name]' (from pre-Homion installs)
+    // must never be shown — fall back to Homion for it too.
+    final displayName =
+        (name.isEmpty || name == '[Homestay Name]') ? _appName : name;
+    final guest = store.guestSession;
+    final staffRole = store.staffRole;
+    return AppBar(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(displayName),
+          const Text('Darjeeling & Kalimpong Homestays',
+              style: TextStyle(fontSize: 11, color: Colors.white70)),
+        ],
+      ),
+      actions: [
+        if (staffRole != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Chip(
+              label: Text(staffRole),
+              backgroundColor: _gold,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Log out (staff)',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await store.logoutStaff();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Logged out — back to the guest page.')));
+            },
+          ),
+        ] else if (guest == null)
+          TextButton.icon(
+            onPressed: () async {
+              final ok = await showGuestLoginDialog(context, store);
+              if (ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(
+                        'Welcome, ${store.guestSession?['name'] ?? 'guest'} '
+                        '(guest demo).')));
+              }
+            },
+            icon: const Icon(Icons.person_outline,
+                color: Colors.white, size: 18),
+            label: const Text('Guest login',
+                style: TextStyle(color: Colors.white)),
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Chip(
+              label: Text('Hi, ${guest['name'] ?? 'guest'}'),
+              backgroundColor: _gold,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await store.logoutGuest();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Logged out (guest demo).')));
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The one footer used on every screen: Homion, the two towns, the
+/// tagline, the coming-soon line, the UltronNisith credit, the version,
+/// and the discreet Staff login link (or staff log-out when logged in).
+class HomionFooter extends StatelessWidget {
+  final HomestayStore store;
+  const HomionFooter({super.key, required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final staffRole = store.staffRole;
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: _pine,
+        border: Border(top: BorderSide(color: _amber, width: 3)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 30),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_appName, style: _headingStyle(size: 20, color: Colors.white)),
+          const SizedBox(height: 2),
+          const Text('Darjeeling & Kalimpong Homestays',
+              style: TextStyle(color: _gold, fontSize: 13)),
+          const SizedBox(height: 4),
+          const Text(
+            'A small home in the hills — not a hotel.',
+            style: TextStyle(
+                color: _gold, fontSize: 13, fontStyle: FontStyle.italic),
+          ),
+          const SizedBox(height: 14),
+          Container(height: 1, color: Colors.white24),
+          const SizedBox(height: 14),
+          const Text(
+            '2–3 rooms · max 4–6 guests · coming soon — not yet '
+            'bookable',
+            style: TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Booking confirmed only with written confirmation receipt.',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          RichText(
+            text: const TextSpan(
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+              children: [
+                TextSpan(text: 'A homestay project by '),
+                TextSpan(
+                  text: 'UltronNisith',
+                  style:
+                      TextStyle(color: _gold, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          // Version, unmissable: Homion · v0.2.0 (from pubspec.yaml).
+          Text(
+            '$_appName · v$_appVersion',
+            style: const TextStyle(
+                color: _gold, fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Made with care in the North Bengal hills',
+            style: TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          if (staffRole == null)
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => AdminLoginScreen(store: store)),
+              ),
+              icon:
+                  const Icon(Icons.lock_outline, color: _gold, size: 16),
+              label: const Text('Staff login',
+                  style: TextStyle(color: _gold, fontSize: 13)),
+            )
+          else
+            TextButton.icon(
+              onPressed: () async {
+                await store.logoutStaff();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Logged out — back to the guest page.')));
+              },
+              icon:
+                  const Icon(Icons.logout, color: _gold, size: 16),
+              label: Text('Log out ($staffRole)',
+                  style: const TextStyle(color: _gold, fontSize: 13)),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 void showSummaryDialog(BuildContext context, String title, String text) {
   showDialog<void>(
@@ -712,54 +1073,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.store.settings['homestayName'] as String? ?? '';
-    // The old placeholder '[Homestay Name]' (from pre-Homion installs)
-    // must never be shown — fall back to Homion for it too.
-    final displayName =
-        (name.isEmpty || name == '[Homestay Name]') ? _appName : name;
-    final guest = widget.store.guestSession;
-    return Scaffold(
-      backgroundColor: _sage,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(displayName),
-            const Text('Darjeeling & Kalimpong Homestays',
-                style: TextStyle(fontSize: 11, color: Colors.white70)),
-          ],
-        ),
-        actions: [
-          if (guest == null)
-            TextButton.icon(
-              onPressed: _showGuestLoginDialog,
-              icon: const Icon(Icons.person_outline,
-                  color: Colors.white, size: 18),
-              label: const Text('Guest login',
-                  style: TextStyle(color: Colors.white)),
-            )
-          else ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Chip(
-                label: Text('Hi, ${guest['name'] ?? 'guest'}'),
-                backgroundColor: _gold,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Log out',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await widget.store.logoutGuest();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Logged out (guest demo).')));
-              },
-            ),
-          ],
-        ],
-      ),
-      body: ListView(
+    // Guest-only landing page: no Scaffold of its own — the RootScreen
+    // provides the shared Homion header, and the shared Homion footer
+    // is the last item of this ListView. No Stays / Finance / Documents /
+    // Settings navigation exists on this page at all.
+    return Container(
+      color: _sage,
+      child: ListView(
         padding: EdgeInsets.zero,
         children: [
           // Hero — the portal's, with a real background photo.
@@ -1072,6 +1392,222 @@ class _HomeScreenState extends State<HomeScreen> {
               'Feedback asked — and actually read',
             ],
           ),
+          // Sample rooms — dummy / illustrative rooms for each home.
+          _homeSection('Sample rooms — the kind of rooms we’re preparing',
+              'These are sample rooms to show the feel of each home. '
+              'Layouts, names and photos are illustrative, and nothing '
+              'here is bookable yet — real rooms, photos and rates come '
+              'once the first home is ready.'),
+          const SizedBox(height: 12),
+          _roomCard(
+            image: _tigerHillSunriseImage,
+            name: 'Kanchenjunga View Room',
+            home: 'Darjeeling — sample room',
+            sleeps: 'Sleeps 2',
+            size: 'Sample layout, ~180 sq ft',
+            blurb: 'A bright corner room planned to face the range, so a '
+                'clear morning starts at the window. Double bed, warm '
+                'blankets, a chair by the glass.',
+          ),
+          _roomCard(
+            image: _darjeelingImage,
+            name: 'Tea Garden Room',
+            home: 'Darjeeling — sample room',
+            sleeps: 'Sleeps 2',
+            size: 'Sample layout, ~160 sq ft',
+            blurb: 'A quiet room on the garden side, planned for readers '
+                'and early sleepers. Double bed, kettle, and a view of '
+                'the tea bushes.',
+          ),
+          _roomCard(
+            image: _ridgesImage,
+            name: 'Family Room',
+            home: 'Darjeeling — sample room',
+            sleeps: 'Sleeps 4',
+            size: 'Sample layout, ~260 sq ft',
+            blurb: 'The bigger room, planned for a family of four — a '
+                'double bed plus two singles, and space for luggage '
+                'without tripping over it.',
+          ),
+          _roomCard(
+            image: _kalimpongImage,
+            name: 'Monastery View Room',
+            home: 'Kalimpong — sample room',
+            sleeps: 'Sleeps 2',
+            size: 'Sample layout, ~180 sq ft',
+            blurb: 'A calm room planned to look out over the town and the '
+                'ridges beyond. Double bed, warm light, and silence '
+                'after dinner.',
+          ),
+          _roomCard(
+            image: _cloudyKalimpongImage,
+            name: 'Orchid Room',
+            home: 'Kalimpong — sample room',
+            sleeps: 'Sleeps 2',
+            size: 'Sample layout, ~160 sq ft',
+            blurb: 'A small, cosy room named for Kalimpong’s orchid '
+                'nurseries — planned for couples and slow travellers '
+                'who stay a week, not a night.',
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Indicative only: around ₹2,500–₹3,500 per room per night '
+              '(roadmap example range). Real rates are quoted per enquiry '
+              'with a full breakup — room, meals, extra bed, taxes if any.',
+              style: TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ),
+          // Where we are — the two locations.
+          _homeSection('Where we are',
+              'Two hill towns, two moods — about a half-day’s drive apart '
+              'on the hill roads, and both planned around the same small '
+              'homestay promise.'),
+          const SizedBox(height: 12),
+          _dayCard(
+            image: _darjeelingImage,
+            title: 'Darjeeling — tea, trains and Kanchenjunga',
+            body: 'The planned pilot home. Nearby: Tiger Hill for the '
+                'sunrise, the Batasia Loop on the Toy Train line, Ghum '
+                'Monastery and Ghum station (2,258 m, India’s highest), '
+                'Happy Valley Tea Estate (est. 1854), and the Mall for '
+                'an evening walk.',
+          ),
+          const SizedBox(height: 12),
+          _dayCard(
+            image: _kalimpongImage,
+            title: 'Kalimpong — slower, greener, quieter',
+            body: 'The planned second home. Nearby: Delo Park and its '
+                'viewpoint over the town, the monasteries, orchid '
+                'nurseries, river valleys, and ridge walks that start '
+                'almost at the door.',
+          ),
+          // Photo gallery — the hills, in photos.
+          _homeSection('The hills, in photos',
+              'A few views from around the two towns. Real photos — '
+              'Wikimedia Commons. Swipe sideways.'),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 240,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: const [
+                _GalleryCard(
+                    image: _tigerHillSunriseImage,
+                    caption: 'Sunrise over Kanchenjunga, Tiger Hill'),
+                _GalleryCard(
+                    image: _darjeelingImage,
+                    caption: 'Tea plantations on the Darjeeling hills'),
+                _GalleryCard(
+                    image: _toyTrainImage,
+                    caption: 'The Toy Train at Batasia Loop'),
+                _GalleryCard(
+                    image: _kalimpongImage,
+                    caption: 'Kalimpong town from Delo'),
+                _GalleryCard(
+                    image: _cloudyKalimpongImage,
+                    caption: 'Monsoon clouds over Kalimpong'),
+                _GalleryCard(
+                    image: _homeFoodImage, caption: 'Thukpa, hot and simple'),
+                _GalleryCard(
+                    image: _ridgesImage,
+                    caption: 'Ridges from Dali Monastery'),
+                _GalleryCard(
+                    image: _sunsetDarjeelingImage,
+                    caption: 'Darjeeling town after sunset'),
+              ],
+            ),
+          ),
+          // Fooding — home food, hill style.
+          _homeSection('Home food, hill style',
+              'No buffet, no restaurant — the host cooks for your group, '
+              'at home, and tells you the menu in advance.'),
+          const SizedBox(height: 12),
+          _standardCard(
+            icon: Icons.restaurant,
+            title: 'Breakfast & dinner, included',
+            bullets: const [
+              'Breakfast + dinner included in the per-person rate — '
+                  'tell us veg or non-veg when you enquire',
+              'Breakfast: puri-sabzi, paratha, or bread and egg, with '
+                  'hot Darjeeling tea',
+              'Dinner: thukpa on a cold evening, momos, dal-bhat, '
+                  'seasonal vegetables, chicken on request',
+              'Allergies and spice level: tell us when you book and we '
+                  'cook for you, not for a buffet',
+              'Packed breakfast on request for early Tiger Hill mornings',
+            ],
+          ),
+          // Local points of interest.
+          _homeSection('Around here — local points',
+              'The places guests actually ask about, as they really are.'),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _FactRow(
+                      title: 'Tiger Hill — sunrise',
+                      body: 'Darjeeling’s dawn viewpoint. Kanchenjunga '
+                          'catches the first light; on very clear days '
+                          'Everest shows far off. Leave before dawn.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Batasia Loop — built 1919',
+                      body: 'Where the Toy Train loops down the hill with '
+                          'Kanchenjunga behind it, and the Gorkha war '
+                          'memorial in the middle.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Happy Valley Tea Estate — est. 1854',
+                      body: 'One of Darjeeling’s oldest tea gardens, a '
+                          'short walk from the town centre. Darjeeling '
+                          'tea is called the Champagne of teas.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Ghum Monastery & station — 2,258 m',
+                      body: 'Ghum is India’s highest railway station on '
+                          'the 1881 Toy Train line, with the monastery '
+                          'just above it.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Delo Park — Kalimpong’s viewpoint',
+                      body: 'Lawns and flower beds above Kalimpong town, '
+                          'with the ridges and river valleys spread out '
+                          'below. Best late afternoon.',
+                    ),
+                    SizedBox(height: 10),
+                    _FactRow(
+                      title: 'Dali Monastery — ridges and silence',
+                      body: 'Druk Sang-Ngag Choling Monastery above '
+                          'Darjeeling — prayer flags, chanting, and the '
+                          'valleys falling away below.',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // When to come — a simple seasonal guide (not booking data).
+          _homeSection('When to come — a general guide',
+              'Best months are October to April, when the skies are '
+              'clearest. The monsoon is misty and quiet — beautiful, '
+              'but with slippery roads and fewer clear mornings.'),
+          const SizedBox(height: 12),
+          const _SeasonChart(),
           // Register your interest.
           Column(
             key: _registerKey,
@@ -1125,158 +1661,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 28),
-          // Footer — dark pine, with the UltronNisith credit.
-          // Staff login is a discreet link here: guests see it, the
-          // admin area itself stays hidden behind the login screen.
-          Container(
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              color: _pine,
-              border: Border(top: BorderSide(color: _amber, width: 3)),
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 26, 20, 30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_appName,
-                    style: _headingStyle(size: 20, color: Colors.white)),
-                const SizedBox(height: 2),
-                const Text('Darjeeling & Kalimpong Homestays',
-                    style: TextStyle(color: _gold, fontSize: 13)),
-                const SizedBox(height: 4),
-                const Text(
-                  'A small home in the hills — not a hotel.',
-                  style: TextStyle(
-                      color: _gold, fontSize: 13, fontStyle: FontStyle.italic),
-                ),
-                const SizedBox(height: 14),
-                Container(height: 1, color: Colors.white24),
-                const SizedBox(height: 14),
-                const Text(
-                  '2–3 rooms · max 4–6 guests · coming soon — not yet '
-                  'bookable',
-                  style: TextStyle(color: Colors.white, fontSize: 13),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Booking confirmed only with written confirmation receipt.',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                RichText(
-                  text: const TextSpan(
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                    children: [
-                      TextSpan(text: 'A homestay project by '),
-                      TextSpan(
-                        text: 'UltronNisith',
-                        style: TextStyle(
-                            color: _gold, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // Version, unmissable: Homion · v0.2.0 (from pubspec.yaml).
-                Text(
-                  '$_appName · v$_appVersion',
-                  style: const TextStyle(
-                      color: _gold,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Made with care in the North Bengal hills',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            AdminLoginScreen(store: widget.store)),
-                  ),
-                  icon: const Icon(Icons.lock_outline,
-                      color: _gold, size: 16),
-                  label: const Text('Staff login',
-                      style: TextStyle(color: _gold, fontSize: 13)),
-                ),
-              ],
-            ),
-          ),
+          // Shared footer — same on every screen. Staff login
+          // is a discreet link here: guests see it, the staff area
+          // itself stays hidden behind the login screen.
+          HomionFooter(store: widget.store),
         ],
       ),
     );
-  }
-
-  Future<void> _showGuestLoginDialog() async {
-    final nameC = TextEditingController(
-        text: '${widget.store.guestSession?['name'] ?? ''}');
-    final contactC = TextEditingController(
-        text: '${widget.store.guestSession?['contact'] ?? ''}');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Guest login (demo)'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Demo login for now — saved only on this device. '
-                'No password, no account server yet. Logging in '
-                'greets you by name and pre-fills your enquiry form.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: nameC,
-                decoration: const InputDecoration(
-                  labelText: 'Your name',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: contactC,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Phone / WhatsApp or email',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (nameC.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Please add your name.')));
-                return;
-              }
-              await widget.store.loginGuest(
-                  name: nameC.text.trim(),
-                  contact: contactC.text.trim());
-              if (!ctx.mounted) return;
-              Navigator.of(ctx).pop(true);
-            },
-            child: const Text('Log in as guest'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              'Welcome, ${widget.store.guestSession?['name'] ?? 'guest'} '
-              '(guest demo).')));
-    }
   }
 
   Future<void> _showEnquiryDialog() async {
@@ -1662,6 +2053,217 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// A sample (dummy) room card. Every room is labelled a sample room,
+/// "not bookable", with an indicative-only rate range — no fake prices
+/// presented as real rates, no fake availability.
+Widget _roomCard({
+  required String image,
+  required String name,
+  required String home,
+  required String sleeps,
+  required String size,
+  required String blurb,
+}) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Card(
+      elevation: 3,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              _photo(image, height: 170),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('Sample room — not bookable',
+                      style: TextStyle(
+                          color: terracotta,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: _headingStyle(size: 17)),
+                const SizedBox(height: 2),
+                Text(home,
+                    style: const TextStyle(
+                        color: terracotta,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
+                const SizedBox(height: 6),
+                Text(blurb),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _roomChip(Icons.bed, sleeps),
+                    _roomChip(Icons.straighten, size),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _roomChip(IconData icon, String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: _sage,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: _pine),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.bold, color: _pine)),
+        ],
+      ),
+    );
+
+/// One photo in the gallery strip: a fixed-size card with a caption.
+class _GalleryCard extends StatelessWidget {
+  final String image;
+  final String caption;
+  const _GalleryCard({required this.image, required this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 250,
+      margin: const EdgeInsets.only(right: 12),
+      child: Card(
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _photo(image, height: 150),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(caption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A simple seasonal bar chart, drawn with Flutter widgets: how good
+/// each month generally is for a hill visit (10 = best). A general
+/// guide only — NOT occupancy, revenue or booking data.
+class _SeasonChart extends StatelessWidget {
+  const _SeasonChart();
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+  static const _scores = [8, 8, 9, 9, 7, 4, 3, 3, 5, 10, 9, 8];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Best months to visit — a general guide',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              const Text(
+                'October to April: clear skies, mountain views. '
+                'June to September: monsoon — misty, quiet, fewer crowds.',
+                style: TextStyle(color: Colors.black54, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < _months.length; i++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text('${_scores[i]}',
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 3),
+                          Container(
+                            height: _scores[i] * 9.0,
+                            width: 20,
+                            decoration: BoxDecoration(
+                              color: _scores[i] >= 8
+                                  ? deepGreen
+                                  : _scores[i] >= 5
+                                      ? _amber
+                                      : Colors.blueGrey.shade300,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(_months[i],
+                              style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Guide only — not occupancy or booking data. Weather in '
+                'the hills changes fast; check the forecast before you '
+                'travel.',
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One grounded fact: a bold title and a short body, with a check mark.
 class _FactRow extends StatelessWidget {
   final String title;
@@ -1732,12 +2334,13 @@ class _FactCard extends StatelessWidget {
 // ---------- Stays ----------
 
 class StaysScreen extends StatelessWidget {
-  const StaysScreen({super.key});
+  final HomestayStore store;
+  const StaysScreen({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Stays & rooms')),
+      appBar: HomionAppBar(store: store),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1797,7 +2400,8 @@ class StaysScreen extends StatelessWidget {
             'If hot water, water supply or a bathroom fails and cannot '
             'be fixed the same day, that room stops being sold.',
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          HomionFooter(store: store),
         ],
       ),
     );
@@ -1848,7 +2452,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final advancePct = widget.store.advancePercent;
     final setup = setupBudgetByShare(_d(_setupTotal));
     return Scaffold(
-      appBar: AppBar(title: const Text('Finance — cost generation')),
+      appBar: HomionAppBar(store: widget.store),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1985,7 +2589,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
             SelectableText(_beResult,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          HomionFooter(store: widget.store),
         ],
       ),
     );
@@ -2001,7 +2606,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: HomionAppBar(store: store),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -2022,21 +2627,13 @@ class SettingsScreen extends StatelessWidget {
                 context, store, 'advancePercent', 'Advance to confirm (%)', 50),
           ),
           const Divider(),
-          sectionTitle('Staff login (hidden admin)'),
-          const Text(
-            'The admin / manager area is NOT in the guest navigation. '
-            'It opens only from here — or from the discreet link in '
-            'the home-page footer — with a demo account + PIN 1234. '
-            'Replace with real auth before production.',
-          ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                  builder: (_) => AdminLoginScreen(store: store)),
-            ),
-            icon: const Icon(Icons.lock),
-            label: const Text('Staff login'),
+          sectionTitle('Signed in as staff'),
+          Text(
+            'You are signed in as ${store.staffRole ?? 'Owner / Admin'} '
+            '(demo login, PIN 1234 — replace with real auth before '
+            'production). Settings is owner-only: only the Owner / '
+            'Admin role can see this screen. Log out from the header '
+            'or the footer below to return to the guest page.',
           ),
           sectionTitle('About this app'),
           const Text(
@@ -2053,7 +2650,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           legalGateCard(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          HomionFooter(store: store),
         ],
       ),
     );

@@ -181,10 +181,12 @@ class DocumentsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Document Studio')),
+      appBar: HomionAppBar(store: store),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Document Studio', style: headingStyle(size: 20)),
+          const SizedBox(height: 8),
           const Text(
             'Fill a form in the app and generate a plain-text summary to '
             'copy, share or print. House details come from Settings — '
@@ -218,7 +220,8 @@ class DocumentsScreen extends StatelessWidget {
                     context, '${d['title']}', '${d['text'] ?? ''}'),
               ),
             ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          HomionFooter(store: store),
         ],
       ),
     );
@@ -357,10 +360,12 @@ class _DocFormScreenState extends State<DocFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.def.title)),
+      appBar: HomionAppBar(store: widget.store),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text(widget.def.title, style: headingStyle(size: 20)),
+          const SizedBox(height: 6),
           Text(widget.def.subtitle,
               style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 12),
@@ -391,7 +396,8 @@ class _DocFormScreenState extends State<DocFormScreen> {
             },
             child: const Text('Generate document'),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          HomionFooter(store: widget.store),
         ],
       ),
     );

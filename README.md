@@ -16,7 +16,12 @@ leased homestay in Darjeeling (pilot first) and Kalimpong, West Bengal, India:
 
 - **Guest app** — attractive hill-stay home for Darjeeling and Kalimpong,
   rooms, what's included, house rules, how to book, and a register-interest
-  enquiry (saved locally on the device, with copy/share).
+  enquiry (saved locally on the device, with copy/share). The landing page
+  is guest-only: sample rooms, locations, photo gallery, home food, local
+  points and a seasonal guide. Stays, Finance, Documents and Settings are
+  NOT on the landing page — they open only after staff login, per role
+  (Owner: all; Manager: Stays + Documents + Operations; Helper: Operations
+  only). The header and footer are the same shared widgets on every screen.
 - **Finance (cost generation)** — guest stay-quote calculator (rooms ×
   nights × rate + meals + extras, advance, balance, amount in words),
   owner setup-budget estimator by share (rooms 40%, kitchen 20%,

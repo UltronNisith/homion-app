@@ -40,6 +40,11 @@ class HomestayStore extends ChangeNotifier {
   /// Null when no guest is logged in. Saved on this device only.
   Map<String, dynamic>? guestSession;
 
+  /// Staff login session (demo, local only): 'Owner / Admin', 'Manager'
+  /// or 'Helper'. Null when nobody is logged in as staff — then the app
+  /// is guest-only and Stays / Finance / Documents / Settings are hidden.
+  String? staffRole;
+
   static const dailyChecklistItems = [
     'Breakfast on time; water tank, geyser, Wi-Fi checked',
     'Today’s arrivals and departures confirmed on WhatsApp',
@@ -64,6 +69,8 @@ class HomestayStore extends ChangeNotifier {
     documents = _readList('documents');
     final gs = _readMap('guestSession');
     if (gs.isNotEmpty) guestSession = gs;
+    final sr = _prefs?.getString('staffRole');
+    if (sr != null && sr.isNotEmpty) staffRole = sr;
     final cl = _readMap('checklist');
     dailyChecklist = {
       for (final item in dailyChecklistItems) item: cl[item] == true,
@@ -140,6 +147,18 @@ class HomestayStore extends ChangeNotifier {
       'when': DateTime.now().toIso8601String(),
     };
     await _save('guestSession', guestSession!);
+    notifyListeners();
+  }
+
+  Future<void> loginStaff(String role) async {
+    staffRole = role;
+    await _save('staffRole', role);
+    notifyListeners();
+  }
+
+  Future<void> logoutStaff() async {
+    staffRole = null;
+    await _prefs?.remove('staffRole');
     notifyListeners();
   }
 

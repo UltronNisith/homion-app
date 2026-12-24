@@ -42,16 +42,21 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff login')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: HomionAppBar(store: widget.store),
+      body: Column(
         children: [
-          const Text(
-            'Staff only. Guests do not see this area.\n'
-            'Demo accounts (all PIN 1234) — replace with real auth '
-            'before production.',
-            style: TextStyle(color: Colors.grey),
-          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Staff login', style: headingStyle(size: 20)),
+                const SizedBox(height: 8),
+                const Text(
+                  'Staff only. Guests do not see this area.\n'
+                  'Demo accounts (all PIN 1234) — replace with real auth '
+                  'before production.',
+                  style: TextStyle(color: Colors.grey),
+                ),
           const SizedBox(height: 12),
           const Text(
             'DEMO — owner@homestay.demo (Owner / Admin, full access) • '
@@ -101,7 +106,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final user = _user.text.trim().toLowerCase();
               final accountRole = demoStaffAccounts[user];
               if (accountRole == null) {
@@ -113,9 +118,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 setState(() => _error = 'Wrong PIN (demo PIN is 1234).');
                 return;
               }
-              Navigator.of(context).pushReplacement(MaterialPageRoute(
-                  builder: (_) => AdminScreen(
-                      store: widget.store, role: accountRole)));
+              await widget.store.loginStaff(accountRole);
+              if (!context.mounted) return;
+              // Back to the root: it rebuilds into the staff shell
+              // showing only this role's sections.
+              Navigator.of(context).pop();
             },
             child: const Text('Log in'),
           ),
@@ -125,6 +132,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             'and guests, no finance settings. Helper — daily checklists '
             'only.',
           ),
+          const SizedBox(height: 8),
+        ],
+      ),
+          ),
+          HomionFooter(store: widget.store),
         ],
       ),
     );
@@ -162,21 +174,17 @@ class _AdminScreenState extends State<AdminScreen> {
     final bodies = _isHelper
         ? [_operationsTab()]
         : [_operationsTab(), _employeesTab(), _guestsTab()];
+    // The shared header already carries the staff role chip and the
+    // staff log-out button, so this screen needs no second app bar.
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Admin — ${widget.role}'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Log out',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: HomionAppBar(store: widget.store),
+      body: Column(
         children: [
-          Container(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.amber.shade100,
@@ -199,7 +207,11 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
           const SizedBox(height: 8),
           bodies[_tab],
-          const SizedBox(height: 24),
+          const SizedBox(height: 8),
+        ],
+      ),
+          ),
+          HomionFooter(store: widget.store),
         ],
       ),
     );
